@@ -123,8 +123,9 @@ main { padding: 20px 24px 60vh; overflow-x: auto; } /* the last folio can come u
     const levels = ME.Model.proofLevels(project);
     const legend = entries.some((e) => ME.Model.proofOf(project, e.label)) && levels.length ? '<p class="legend">Proofreading levels: ' + levels.map((d, i) => (i + 1) + '. ' + U.escHtml(d)).join('; ') + '.</p>\n' : '';
     const options = entries.map((e, k) => '<option value="f' + k + '">' + U.escHtml(e.label) + '</option>').join('');
-    // Tiro, only where the folios have Devanagari
-    const font = ME.FontLib.needsTiro(leaves.join(' ')) ? await loadFont() : null;
+    // Tiro, only where the folios have Devanagari; other scripts are set in the reader's own fonts
+    const needs = ME.FontLib.needsTiro(leaves.join(' '));
+    const font = needs ? await loadFont() : null;
     const html = '<!doctype html>\n<html lang="sa">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'
       + '<title>' + U.escHtml(title) + '</title>\n'
       + '<meta name="generator" content="Manuscribe ' + U.escHtml(ME.VERSION) + '">\n'
@@ -136,6 +137,7 @@ main { padding: 20px 24px 60vh; overflow-x: auto; } /* the last folio can come u
       + '<main>\n' + legend + leaves.join('\n') + '\n</main>\n'
       + '<footer class="made">' + U.escHtml((m.title || 'Transcription') + (m.siglum ? ' (' + m.siglum + ')' : '') + ' · exported ' + new Date().toISOString().slice(0, 10) + ' · Made with Manuscribe ' + ME.VERSION) + '</footer>\n'
       + '<script>\nwindow.ME = {};\n(' + inScript(ME.folioLayoutSource.toString()) + ')(window.ME);\n(' + inScript(viewer.toString()) + ')();\n</' + 'script>\n</body>\n</html>\n';
-    return { html, folios: entries.length, font: !!font };
+    // font: false only where the page needed Tiro and could not have it
+    return { html, folios: entries.length, font: !needs || !!font };
   };
 })(window.ME);

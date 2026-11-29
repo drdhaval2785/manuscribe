@@ -1060,8 +1060,9 @@ can have an unmatched `<p>` or `</p>`.
 
 ### HTML page
 
-**Download .html** in the export dialog saves one page holding everything it needs: styles, script and
-font. It comes to about 1 MB plus the text. The transcribed folios stand one below the other, looking as
+**Download .html** in the export dialog saves one page holding everything it needs: styles, script and,
+where the text has Devanagari, its font (Tiro), which comes to about 1 MB; other scripts are shown in the reader's own
+fonts. The transcribed folios stand one below the other, looking as
 they do in the typing area, with a list for jumping to a folio. Anyone can read it without Manuscribe and
 without internet access. It cannot be edited, and it leaves out folios without text.
 

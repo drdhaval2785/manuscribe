@@ -66,6 +66,19 @@ const { LANGS, make, buildInPage } = require('./languages');
     return { faces: [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === 'Tiro Devanagari Sanskrit' && f.status === 'loaded').map((f) => f.style).sort().join(), check: document.fonts.check('16px "Tiro Devanagari Sanskrit"', 'धर्म'), first: getComputedStyle(line).fontFamily.split(',')[0].replace(/["']/g, '').trim(), kept: !!(kept && kept.bytes), licence: !!(t && /Open Font License/.test(t.licence)) };
   });
   T.check('Manuscribe’s font, Tiro, is fetched once and kept, upright and italic, with its licence, and the typing area is set in it', own.faces === 'italic,normal' && own.check && own.first === 'Tiro Devanagari Sanskrit' && own.kept && own.licence, own);
+  // a transcription's HTML page: Tiro in it where its text has Devanagari; no font, and nothing amiss, where it has none
+  const pageFont = await page.evaluate(async () => {
+    const make = async (line) => {
+      const p = ME.Model.newProject({ meta: { title: 'Page', siglum: 'H' }, layoutType: 'linear', lines: { main: 1 }, folios: {} });
+      p.pdf = { name: 'x.pdf', pages: 1 };
+      p.pages = { '1r': { boxes: { main: [line] } } };
+      const r = await ME.Export.html(p, {});
+      return { font: r.font, embedded: /@font-face/.test(r.html) };
+    };
+    return { deva: await make('धर्मक्षेत्रे'), latin: await make('dharmakṣetre') };
+  });
+  T.check('a transcription’s HTML page carries Tiro where its text has Devanagari; one in IAST needs no font, and is not reported as missing one',
+    pageFont.deva.font && pageFont.deva.embedded && pageFont.latin.font === true && !pageFont.latin.embedded, pageFont);
   // only the font a transcription needs: none for Greek, Noto Serif Tibetan for Tibetan; and Tiro in print only
   // where the edition has Devanagari
   {
