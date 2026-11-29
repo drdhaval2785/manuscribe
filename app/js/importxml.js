@@ -146,6 +146,10 @@
     const stack = []; // open inline elements
     const blank = () => ({ chunks: [], hasText: false, lb: null });
     let cur = blank();
+    // on a side with no <lb/>: a line of text begun since the last <pb/>, <cb/> or <div>. Only then is an empty line of
+    // the file an empty line of the folio; blank lines before the first line are the layout of the file (as the
+    // export's are, between <body>, <div> and the first <pb/>)
+    let started = false;
 
     const inChip = () => stack.some((e) => e.chip);
     const isChip = (name, attrs) => {
@@ -169,7 +173,8 @@
 
     function pushLine() {
       const str = lineText(cur);
-      if (!cur.hasText && !cur.lb) {
+      // (cur.nl: an empty line of a file without <lb/>, a line of the folio as an empty <lb/> is)
+      if (!cur.hasText && !cur.lb && !cur.nl) {
         if (!str) return;
         // only markers: they belong to the end of the previous line
         const prev = res.lines[res.lines.length - 1];
@@ -238,6 +243,17 @@
       if (!c || !/[\s|।॥]$/.test(c.t)) cur.chunks.push({ t: ' ' });
     }
 
+    // the line an <lb/> at toks[i] begins has nothing in it: only blanks before the next line, side, block or stream
+    const emptyAfter = (i) => {
+      for (let j = i + 1; j < toks.length; j++) {
+        const x = toks[j];
+        if (x.t === 'text') { if (/\S/.test(x.s)) return false; continue; }
+        if (x.t === 'empty') return x.name === 'lb' || x.name === 'pb' || x.name === 'cb';
+        return x.t === 'close' && (x.name === 'div' || x.name === 'body');
+      }
+      return true;
+    };
+
     for (let ti = 0; ti < toks.length; ti++) {
       const k = toks[ti];
       if (k.t === 'text') {
@@ -261,9 +277,15 @@
           const t = (atBreak ? k.s.replace(/([ \t]*)\n\s*$/, '$1') : k.s).replace(/\s*\n\s*/g, ' ');
           addText(cur.hasText ? t : t.replace(/^\s+/, ''));
         } else {
+          // each carriage return ends a line, an empty one too: what the file has, the folio keeps, so that it is read
+          // back as it was written (only tags opened before it and still open may stand in an empty line)
           k.s.split('\n').forEach((part, j) => {
-            if (j > 0 && cur.hasText) finishLine();
+            if (j > 0) {
+              if (cur.hasText) finishLine();
+              else if (started && cur.chunks.every((c) => c.o)) { cur.nl = true; finishLine(); }
+            }
             addText(cur.hasText ? part : part.replace(/^\s+/, ''));
+            if (cur.hasText) started = true;
           });
         }
         continue;
@@ -278,12 +300,16 @@
           res.pages.push(label);
           res.pageAttrs[label] = Object.assign(res.pageAttrs[label] || {}, pbAttrs(a));
           if (cur.hasText) pendingPage = label; else { endBlank(); page = label; }
+          started = false;
         } else if (name === 'cb') {
           if (cur.hasText) pendingBox = a.n || ''; else { endBlank(); box = a.n || null; }
+          started = false;
         } else if (name === 'lb') {
           const brk = a.break === 'no';
           if (cur.hasText) {
-            if (brk) trimEnd(); else ensureSpace();
+            // the space keeps the line's last word apart from the next line's first: not wanted where the next line is
+            // empty (the export writes such a line as a bare <lb/>, and reading it back must not change the line before)
+            if (brk) trimEnd(); else if (!emptyAfter(ti)) ensureSpace();
             finishLine();
             applyPending();
           } else if (cur.lb) {
@@ -303,6 +329,7 @@
         if (name === 'div') {
           if (cur.hasText) finishLine(); else endBlank();
           applyPending();
+          started = false;
           const ty = String(a.type || '');
           stream = /interlin|gloss/i.test(ty) ? 'gloss' : /comment/i.test(ty) ? 'commentary' : 'main';
           box = null;
@@ -328,7 +355,7 @@
       }
       // closing tag
       if (IGNORED.has(name) || VOID.has(name)) continue;
-      if (name === 'div') { if (cur.hasText) finishLine(); else endBlank(); applyPending(); continue; }
+      if (name === 'div') { if (cur.hasText) finishLine(); else endBlank(); applyPending(); started = false; continue; }
       if (!stack.some((e) => e.name === name)) {
         if (name === 'p' && autoP) autoP = false;
         else if (name === 'p' || name === 'ab') raw('<x-marker type="p-end"/>');

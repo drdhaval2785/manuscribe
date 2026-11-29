@@ -69,6 +69,22 @@ const { launch, checks } = require('./h');
     out.recto = labels({ firstPage: 2, startNo: 5, startSide: 'r' });
     out.page = labels({ firstPage: 2, startNo: 9, startSide: 'p' });
     out.pageMissing = labels({ firstPage: 1, startNo: 9, startSide: 'p', missing: '11, 13-14' });
+    // a file without <lb/>: each carriage return a line, the empty ones too, within a side and at its end; blank lines
+    // before a side's first line are the file's layout; a <p> on a line of its own goes with the next line; and the
+    // project exported and read back keeps them all
+    {
+      const plain = '<TEI><text><body><pb n="1r"/>\n<p xml:id="p1">\none\n\nthree\n\n</p>\n<pb n="1v"/>\n\ntwo\n</body></text></TEI>';
+      const h = Model.upgrade(Model.newProject({ meta: { title: 'h' }, layoutType: 'linear', lines: { main: 8 }, folios: {} }));
+      h.pdf = { name: 'x', pages: 1 };
+      Importer.apply(h, Importer.parse(plain, {}), '1r', { fresh: true });
+      const text = (l) => (h.pages[l] ? h.pages[l].boxes.main : []).map((x) => x.replace(/<x-marker[^>]*\/>/g, '').trim());
+      out.blank = { r: text('1r'), v: text('1v') };
+      const again = Model.upgrade(Model.newProject({ meta: { title: 'h2' }, layoutType: 'linear', lines: { main: 8 }, folios: {} }));
+      again.pdf = { name: 'x', pages: 1 };
+      const xml = Export.build(h, {}).xml;
+      Importer.apply(again, Importer.parse(xml, {}), '1r', { fresh: true });
+      out.blank.same = JSON.stringify(again.pages['1r'].boxes.main) === JSON.stringify(h.pages['1r'].boxes.main) && JSON.stringify(again.pages['1v'].boxes.main) === JSON.stringify(h.pages['1v'].boxes.main) && body(Export.build(again, {}).xml) === body(xml);
+    }
     out.tagProblems = Importer.tagProblems('<TEI><text><body><p><note>open <lb/>never closed</p></body></text></TEI>').length > 0;
     return out;
   });
@@ -81,6 +97,7 @@ const { launch, checks } = require('./h');
   T.check('page numbering', r.page === 'p1 9 10 11 12', r.page);
   T.check('missing pages are skipped', r.pageMissing === '9 10 12 15 16', r.pageMissing);
   T.check('a note never closed is refused', r.tagProblems);
+  T.check('a file without <lb/>: each carriage return is a line, an empty one too, within a side and at its end (one, —, three, — on 1r), blank lines before its first line being layout (two on 1v), and exported and read back the project is the same', r.blank.r.join('|') === 'one||three|' && r.blank.v.join('|') === 'two' && r.blank.same, r.blank);
   T.done(page);
   await browser.close();
 })().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exitCode = 1; });

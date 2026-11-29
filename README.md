@@ -1186,14 +1186,15 @@ folios are left alone.
 - `<lb n="18"/>` and `<lb n="18" break="no"/>` start a new line and keep their number and meaning. The
   lines after one are counted on from it. Before a plain `<lb/>` a line that ends without a space is given
   one, so that its last word stays apart from the next line's first, except where a paragraph or verse begins
-  or ends at that line end; the spaces at the end of a line are kept as they are. A file the export wrote
-  comes back as it was.
+  or ends at that line end, or the next line is empty; the spaces at the end of a line are kept as they are. A file
+  the export wrote comes back as it was.
 - Each folio side keeps the number of lines the file gives it, block by block, whatever the usual numbers given
   when the transcription was made: a side with a short main text under a long commentary shows just those lines.
   The header's `writtenLines` (or the most common count in the file) becomes the usual number, for the folios the
   file does not have.
-- On a side with no `<lb/>`, each carriage return is a line. A space before the carriage return gives
-  `<lb n="18"/>`, and no space gives `<lb n="18" break="no"/>`.
+- On a side with no `<lb/>`, each carriage return is a line, and an empty line of the file is an empty line of the
+  folio side (blank lines before its first line are only the layout of the file). A space before the carriage return
+  gives `<lb n="18"/>`, and no space gives `<lb n="18" break="no"/>`.
 - A tag open across a line break, such as `<hi>`, stays one element and shows on both lines.
 - `source="#NAND #MALA"` is matched to the cited works by short label. A label not in the list is added
   as a work, with the title and author "Unknown".
