@@ -90,6 +90,8 @@
       scroller.scrollTop = pan.st - (e.clientY - pan.y);
     });
     const endPan = (e) => {
+      // a press let go where it was made (not a drag, not a pinch): a click on the scan, at this place of the page
+      const tap = !!(pan && e && e.type === 'pointerup' && !pinch && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 6);
       if (e && fingers.has(e.pointerId)) fingers.delete(e.pointerId);
       if (pinch && fingers.size < 2) {
         const p = pinch; pinch = null;
@@ -104,6 +106,11 @@
         }
       }
       pan = null; stage.classList.remove('panning');
+      if (tap && PdfView.cb.onPick && !PdfView.calibrating) {
+        // the stage is the whole (turned) page: the place in the page's own fractions, as the guide and the lines are
+        const r = stage.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) PdfView.cb.onPick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      }
     };
     stage.addEventListener('pointerup', endPan);
     stage.addEventListener('pointercancel', endPan);

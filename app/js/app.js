@@ -36,6 +36,7 @@
       onFileDrop: (f) => App.replacePdf(f),
       onZoom: (z) => { $('pdf-zoom').textContent = Math.round(z * 100) + '%'; if (ME.Narrow && ME.Narrow.on()) { ME.Narrow.save({ pdf: z }); return; } if (App.project) { App.project.ui.pdfZoom = z; App.changed(true); } },
       onFollow: (on) => { $('btn-follow').hidden = on; },
+      onPick: (x, y) => App.pickLine(x, y),
     });
     Editor.init($('editor-pane'), {
       onChange: () => App.changed(),
@@ -694,6 +695,35 @@
   }, 600);
 
   /* ---------- editor hooks ---------- */
+
+  /* A place clicked on the scan (in the page's own fractions): the line of this folio side drawn there, as the guide
+     marks it (its band, a quarter of a line higher and lower), the nearest where bands meet; the cursor goes into it at
+     about the same place along its text, counted in akṣaras. -> {box, i} or null where no line is there */
+  App.pickLine = function (x, y) {
+    const p = App.project, e = entry();
+    if (!p || !e || PdfView.calibrating || UI.isModalOpen()) return null;
+    let best = null;
+    for (const box of Model.LAYOUTS[Model.pageLayout(p, e.label)].boxes) {
+      for (let i = 0, n = Model.lineCount(p, e.label, box); i < n; i++) {
+        const r = Model.lineRect(p, e, box, i);
+        if (!r) continue;
+        const padY = r[3] * 0.25, padX = r[2] * 0.02;
+        if (x < r[0] - padX || x > r[0] + r[2] + padX || y < r[1] - padY || y > r[1] + r[3] + padY) continue;
+        const d = Math.abs(y - (r[1] + r[3] / 2));
+        if (!best || d < best.d) best = { box, i, r, d };
+      }
+    }
+    if (!best) return null;
+    const el = Editor.lineEl(best.box, best.i);
+    let at = 0;
+    if (el) {
+      const text = Editor.unitText(el), f = U.clamp((x - best.r[0]) / best.r[2], 0, 1), ends = [0];
+      for (let a = 0; a < text.length;) { a = Math.max(a + 1, Editor.nextAksaraEnd(text, a)); ends.push(a); }
+      at = ends[Math.round(f * (ends.length - 1))];
+    }
+    Editor.focusLine(best.box, best.i, at);
+    return { box: best.box, i: best.i };
+  };
 
   function onLineFocus(pos) {
     // (an event of a folio closed meanwhile, as when going back to the start screen)

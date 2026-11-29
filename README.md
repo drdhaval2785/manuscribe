@@ -160,7 +160,7 @@ and offers **Download .xml** and **Download .html**.
 | Area | What it holds |
 |---|---|
 | **Top bar** | Your projects, the title, the save status, Export… (TEI XML, an HTML page, a backup file), Settings, Help, and a button to show or hide the side panel |
-| **PDF pane** (top) | The scan, with the current line lit up; zoomed in, it keeps the letter you are typing in the middle. Drag it to look elsewhere (a marginal note, say): it then stays put until you move to another line or press **↩ Follow**. Its tools: zoom (also Ctrl + wheel, or a pinch), Leaf or whole page, rotate, brightness, contrast, greyscale and invert, and Calibrate |
+| **PDF pane** (top) | The scan, with the current line lit up; a click on another line goes to it in the typing area; zoomed in, it keeps the letter you are typing in the middle. Drag it to look elsewhere (a marginal note, say): it then stays put until you move to another line or press **↩ Follow**. Its tools: zoom (also Ctrl + wheel, or a pinch), Leaf or whole page, rotate, brightness, contrast, greyscale and invert, and Calibrate |
 | **Middle bar** | Previous and next folio, the folio list, **⧉ XML** (copy this folio), and the tag toolbar. Drag it to resize the panes |
 | **Typing area** (bottom) | The folio you type into. Marginal notes stand outside the red rules, and editorial notes in a panel below the folio |
 | **Status bar** | Where you are, the open tags at the cursor, how far this folio side has got (not stated, OCR, or proofread to a level), the typing scheme, **A− / A+** for the size of the letters (50–200%), and **− / +** for the size of the whole folio |
@@ -307,7 +307,8 @@ little smaller. The line you are typing gets an extra line of room around it.
 | ⌃⌥ PgDn or ] (Alt on Windows and Linux) | The next folio side |
 | ⌃⌥ PgUp or [ (Alt on Windows and Linux) | The previous folio side |
 
-The folio list in the middle bar goes to any folio. Drag the scan to move it within its pane.
+The folio list in the middle bar goes to any folio. Click a line on the scan to go to it: the cursor goes into that line
+of the typing area, at about the place along it that was clicked. Drag the scan to move it within its pane.
 
 **Shift + arrows** select, and run on over line ends, from one block into the next, and from the last
 line of a folio side on to the next folio (which is shown, the selection kept; Shift+← or Shift+↑ at

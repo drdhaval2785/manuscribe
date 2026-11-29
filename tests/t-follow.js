@@ -144,6 +144,30 @@ const { launch, sleep, checks, ROOT } = require('./h');
       return { z0, z: P.zoom, scaledWhileMoving, transformGone: !document.querySelector('.pdf-clip').style.transform, following: P.following };
     });
     T.check('a pinch zooms the scan (' + pinched.z0 + ' → ' + pinched.z.toFixed(1) + '), scaling it while the fingers move and drawing it afresh after', Math.abs(pinched.z / pinched.z0 - 1.5) < 0.1 && pinched.scaledWhileMoving && pinched.transformGone && !pinched.following, pinched);
+    // a click on a line of the scan goes to that line, the cursor about where the click was along it; a drag only pans
+    await page.evaluate(() => ME.Editor.focusLine('main', 0, 0));
+    await sleep(300);
+    const picked = await page.evaluate(async () => {
+      const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      const p = ME.App.project, e = ME.App.entries[ME.App.idx], stage = document.querySelector('.pdf-stage');
+      const r = ME.Model.lineRect(p, e, 'main', 3), b = stage.getBoundingClientRect();
+      const x = b.left + (r[0] + 0.5 * r[2]) * b.width, y = b.top + (r[1] + r[3] / 2) * b.height;
+      const ev = (type, cx, cy) => stage.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'mouse', isPrimary: true, clientX: cx, clientY: cy, button: 0, buttons: 1, bubbles: true }));
+      ev('pointerdown', x, y); ev('pointerup', x, y); await w(150);
+      const a = document.activeElement, line = a && a.closest && a.closest('.line');
+      const sel = getSelection(), off = line && sel.rangeCount ? ME.Spans.offsetOf(line, sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset) : null;
+      const text = line ? ME.Editor.unitText(line) : '', ends = [0];
+      for (let k = 0; k < text.length;) { k = Math.max(k + 1, ME.Editor.nextAksaraEnd(text, k)); ends.push(k); }
+      const at = { box: line && line.dataset.box, i: line && +line.dataset.i, off, half: ends[Math.round((ends.length - 1) / 2)] };
+      // a drag from line 1 (to line 3) pans the scan and leaves the cursor where it was
+      ME.Editor.focusLine('main', 1, 0); await w(100);
+      const r1 = ME.Model.lineRect(p, e, 'main', 1), y1 = b.top + (r1[1] + r1[3] / 2) * b.height;
+      ev('pointerdown', x, y1); ev('pointermove', x, y1 + 40); ev('pointerup', x, y1 + 40); await w(150);
+      const after = document.activeElement && document.activeElement.closest && document.activeElement.closest('.line');
+      return { at, dragKept: !!after && +after.dataset.i === 1 };
+    });
+    T.check('a click on a line of the scan goes to that line (line 4), the cursor halfway along its text where the click was halfway along it; a drag only pans',
+      picked.at.box === 'main' && picked.at.i === 3 && picked.at.off === picked.at.half && picked.dragKept, picked);
     T.done(page);
   } finally { await browser.close(); }
 })().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
