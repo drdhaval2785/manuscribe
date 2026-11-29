@@ -8,7 +8,7 @@ const { launch, sleep, checks, WORK, SAMPLE } = require('./h');
   const T = checks('A lighter start and transcription screen');
   const { browser, page } = await launch('tidy', { level: 'simple' });
   const start = await page.evaluate(() => ({ actions: [...document.querySelectorAll('.start-actions .btn')].map((b) => b.textContent.trim()), tagline: document.querySelector('.tagline').textContent, old: !!document.getElementById('btn-import') || !!document.getElementById('btn-import-edition') }));
-  T.check('the start screen has three actions: New transcription, New edition, Open…', start.actions.join('|') === '＋ New transcription|＋ New edition|Open…' && !start.old, start);
+  T.check('the start screen has three actions: New transcription, New edition, Open a backup or file…', start.actions.join('|') === '＋ New transcription|＋ New edition|Open a backup or file…' && !start.old, start);
   T.check('and says what Manuscribe is for in any language', /any script/.test(start.tagline) && !/Sanskrit/.test(start.tagline), start.tagline);
   // Open…, with each kind of file
   const dir = path.join(WORK, 'tidy'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
@@ -24,6 +24,21 @@ const { launch, sleep, checks, WORK, SAMPLE } = require('./h');
   T.check('the top bar has at most 7 controls, with Export… and no Backup or Layout (' + bar.length + ')', bar.length <= 7 && bar.includes('Export…') && !bar.includes('Backup') && !bar.some((b) => /Layout/.test(b)), bar);
   const pdfBar = await page.evaluate(() => { const m = document.querySelector('.pdf-view'); return m ? [...m.querySelectorAll('.menu-items .pbtn')].map((b) => b.textContent.trim()) : null; });
   T.check('the PDF’s Leaf, Rotate and Brightness are in one View menu', pdfBar && pdfBar.length === 3 && /Leaf/.test(pdfBar[0]), pdfBar);
+  // the brightness box on a computer: Apply keeps what was chosen and puts it away, as Esc does
+  const bright = await page.evaluate(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms));
+    const pop = document.getElementById('filters-pop'), apply = document.getElementById('f-done');
+    document.getElementById('btn-filters').click(); await w(100);
+    const shown = !pop.hidden, label = apply.textContent, visible = apply.getBoundingClientRect().height > 0;
+    const b = document.getElementById('f-b'); b.value = 130; b.dispatchEvent(new Event('input')); apply.click(); await w(50);
+    const kept = ME.App.project.ui.filters.b === 130 && pop.hidden;
+    document.getElementById('btn-filters').click(); await w(50);
+    pop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(50);
+    const esc = pop.hidden;
+    b.value = 100; b.dispatchEvent(new Event('input'));
+    return { shown, label, visible, kept, esc };
+  });
+  T.check('on a computer the brightness box has Apply, which keeps the brightness chosen and puts the box away; Esc puts it away too', bright.shown && bright.label === 'Apply' && bright.visible && bright.kept && bright.esc, bright);
   await page.evaluate(() => document.querySelector('[data-tab="ms"]').click());
   await sleep(300);
   const ms = await vis('#tab-ms');

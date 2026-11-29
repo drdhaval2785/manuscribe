@@ -383,7 +383,7 @@
       U.el('p', { class: 'help' }, 'Read in this browser with ' + man.pack + ' (segmenter ' + runOf(man, 'segmenter') + ', recogniser ' + runOf(man, 'recogniser') + '). The lines found go, as proposed lines, into the empty lines of each block, to be read and accepted; each side read is marked “OCR: recognised, not yet read”, and where no blocks were drawn on it, its blocks are taken from the rows found.'),
       U.el('label', { class: 'field small' }, U.el('span', null, 'Folio sides, from ' + e0.label), count),
       U.el('label', { class: 'field checkbox' }, back, U.el('span', null, 'After this side, the others in the background, while you work')),
-      U.el('label', { class: 'field checkbox' }, space, U.el('span', null, hasSp ? 'Put in word spaces (a line that ends in a space ends its word)' : 'Put in word spaces (the word spacer is not kept in this browser: Settings › Recognition fetches it)'))),
+      U.el('label', { class: 'field checkbox' }, space, U.el('span', null, hasSp ? 'Put in word spaces (a line that ends in a space ends its word)' : 'Put in word spaces (the word spacer is not installed in this browser: Settings › Recognition fetches it)'))),
     buttons: [{ label: 'Cancel', value: false, kind: 'ghost' }, { label: 'Recognise', value: true, kind: 'primary' }] });
     if (!ok) return;
     if (hasSp) Pack().savePrefs({ space: space.checked });
@@ -409,7 +409,7 @@
       const sp = U.el('input', { type: 'checkbox', checked: space, disabled: !hasSp, 'data-recog': 'space' });
       const ok = await UI.modal({ title: 'Recognise the whole manuscript', className: 'recog-whole-dialog', body: U.el('div', null,
         U.el('p', { class: 'help' }, 'All ' + sides.length + ' folio sides: this one now, the rest in the background while you work (the status bar shows how far it has got, and stops it). Their lines come in as proposed lines, only into empty lines; each side read is marked “OCR: recognised, not yet read”, and where no blocks were drawn on it, its blocks are taken from the rows found.'),
-        U.el('label', { class: 'field checkbox' }, sp, U.el('span', null, hasSp ? 'Put in word spaces' : 'Put in word spaces (the word spacer is not kept in this browser: Settings › Recognition fetches it)'))),
+        U.el('label', { class: 'field checkbox' }, sp, U.el('span', null, hasSp ? 'Put in word spaces' : 'Put in word spaces (the word spacer is not installed in this browser: Settings › Recognition fetches it)'))),
       buttons: [{ label: 'Cancel', value: false, kind: 'ghost' }, { label: 'Recognise all ' + sides.length, value: true, kind: 'primary' }] });
       if (!ok) return null;
       space = sp.checked;
@@ -958,7 +958,7 @@
   RV.folioSection = function () {
     return [
       U.el('h4', null, 'Recognition'),
-      U.el('p', { class: 'help' }, 'Read this side with the recognition models kept in this browser: its lines are proposed in the empty lines of its blocks, for you to correct and accept.'),
+      U.el('p', { class: 'help' }, 'Read this side with the recognition models installed in this browser: its lines are proposed in the empty lines of its blocks, for you to correct and accept.'),
       U.el('div', { class: 'btn-row' }, U.el('button', { class: 'btn small', 'data-action': 'recognise', onclick: () => RV.recognise() }, 'Recognise this side…')),
     ];
   };
@@ -973,7 +973,7 @@
     out.push(U.el('p', { class: 'help', 'data-recog': 'layout-survey' }, ls
       ? 'Its layout, from ' + ls.sides + ' folio sides looked at on ' + ls.at.slice(0, 10) + ': ' + (ls.layout ? SHORT[ls.layout] + ' (' + ls.tri + ' of ' + ls.text + ' with text in blocks above and below' + (ls.pan ? ', ' + ls.pan + ' beside too' : '') + ')' : 'too few with text to tell') + (ls.suggested ? '; ' + Model.LAYOUTS[ls.suggested].label + ' was offered, and ' + (ls.answer === 'used' ? 'taken' : 'declined') : '') + '.'
       : 'Its layout is looked at from a dozen of its folio sides before it is first read.'),
-    U.el('button', { class: 'btn small ghost', 'data-action': 'check-layout', onclick: async () => { if (!await needPack() || !ME.PdfView.doc || await busy()) return; await RV.checkLayout(p, { force: true }); rerenderMs(); } }, 'Look at its layout again…'));
+    U.el('button', { class: 'btn small', 'data-action': 'check-layout', onclick: async () => { if (!await needPack() || !ME.PdfView.doc || await busy()) return; await RV.checkLayout(p, { force: true }); rerenderMs(); } }, 'Look at its layout again…'));
     out.push(U.el('h4', null, 'Training the models with this manuscript'));
     if (!RV.CONSENT.approved) {
       out.push(U.el('p', { class: 'help recog-draft' }, DRAFT_NOTE), U.el('button', { class: 'btn small ghost', onclick: () => RV.showConsentText() }, 'Read the draft…'));
@@ -1035,7 +1035,7 @@
       total.textContent = 'The parts ticked: ' + MB(all) + (toFetch === all ? ' to fetch' : toFetch ? ', of which ' + MB(toFetch) + ' to fetch (the rest is in this browser already)' : ', all in this browser already')
         + (all < everything ? '; the whole pack ' + MB(everything) : '') + '.';
       btn.disabled = mine && !letGo && !toFetch;
-      btn.textContent = btn.disabled ? 'Kept' : toFetch ? 'Fetch ' + MB(toFetch) : 'Keep the parts ticked';
+      btn.textContent = btn.disabled ? 'Installed' : toFetch ? 'Fetch ' + MB(toFetch) : 'Install the parts ticked';
     };
     const rows = pl.parts.map((pt) => {
       const here = mine && Pack().hasPart(m, pt.part);
@@ -1045,7 +1045,7 @@
         U.el('td', null, partName(pl, pt.part), U.el('div', { class: 'help' }, PART_DOES[pt.part] + (pt.required ? '' : '. Without it: ' + PART_WITHOUT[pt.part].charAt(0).toLowerCase() + PART_WITHOUT[pt.part].slice(1)))),
         U.el('td', null, U.el('span', { class: 'recog-tag ' + (pt.required ? 'required' : 'optional') }, pt.required ? 'required' : 'optional')),
         U.el('td', { class: 'num' }, MB(pt.bytes)),
-        U.el('td', { class: 'help' }, here ? 'kept' : pt.kept ? 'in this browser already' : pt.toFetch < pt.bytes ? MB(pt.toFetch) + ' to fetch' : ''));
+        U.el('td', { class: 'help' }, here ? 'installed' : pt.kept ? 'in this browser already' : pt.toFetch < pt.bytes ? MB(pt.toFetch) + ' to fetch' : ''));
     });
     card.append(U.el('table', { class: 'ed-table recog-parts' }, U.el('tbody', null, rows)), total, U.el('div', { class: 'btn-row' }, btn));
     update();
@@ -1058,6 +1058,8 @@
       const m = await Pack().installed(), prefs = Pack().prefs();
       host.innerHTML = '';
       const status = U.el('div', { class: 'recog-status', 'data-recog': 'installed' });
+      // what each part of the installed pack is, and what it learned from: at the foot of the panel, under About the pack
+      const partsBox = U.el('div', { class: 'recog-about-parts', 'data-recog': 'parts' });
       if (m) {
         const man = m.manifest, cards = (k) => (man.models[k] && man.models[k].card) || {};
         const lineage = (cards('recogniser').lineage || []).slice().reverse().map((s) => s.run + ' on ' + s.manuscript).join(', then ');
@@ -1065,11 +1067,13 @@
         const parts = {};
         Pack().keptParts(m).forEach((pt) => { parts[pt.part] = pt; });
         const size = (k) => (parts[k] ? ' (' + MB(parts[k].bytes) + ')' : '');
-        const left = (k) => U.el('li', { 'data-part': k }, PART_LABEL[k] + ': not kept. ' + PART_WITHOUT[k] + ' Tick it in the pack below to fetch it.');
+        const left = (k) => U.el('li', { 'data-part': k }, PART_LABEL[k] + ': not installed. ' + PART_WITHOUT[k] + ' Tick it in the pack below to fetch it.');
         const hasLm = Pack().hasPart(m, 'lm');
         const useLm = U.el('input', { type: 'checkbox', checked: prefs.lm !== false, 'data-recog': 'use-lm', onchange: () => { Pack().savePrefs({ lm: useLm.checked }); RV.stop(); } });
         status.append(
-          U.el('p', null, U.el('strong', null, man.pack), ' · ' + MB(m.bytes) + ' in this browser · kept ' + m.date.slice(0, 10) + ' · from ' + (m.source === 'files' ? 'files on disk' : m.source)),
+          U.el('p', null, U.el('strong', null, man.pack), ' · ' + MB(m.bytes) + ' in this browser · installed ' + m.date.slice(0, 10) + ' · from ' + (m.source === 'files' ? 'files on disk' : m.source)),
+          hasLm ? U.el('label', { class: 'field checkbox' }, useLm, U.el('span', null, 'Read with the language model (untick to read letter by letter, as the recogniser sees them)')) : null);
+        partsBox.append(
           U.el('ul', { class: 'help' },
             U.el('li', { 'data-part': 'segmenter' }, 'Segmenter ' + runOf(man, 'segmenter') + size('segmenter') + (segMs ? ', learned from ' + segMs + ' manuscripts' : '')),
             U.el('li', { 'data-part': 'recogniser' }, 'Recogniser ' + runOf(man, 'recogniser') + size('recogniser') + (lineage ? ', trained ' + lineage : '') + '. It reads the hands it learned from well, others poorly.'),
@@ -1077,14 +1081,13 @@
               : hasLm ? U.el('li', { 'data-part': 'lm' }, 'Language model' + size('lm') + ': ' + man.lm.components.map((c) => c.name + ' (' + (c.order || 6) + '-gram of ' + (c.letters ? Math.round(c.letters / 1e6 * 10) / 10 + ' M letters' : 'text') + ', weight ' + c.weight + ')').join(' and ') + '. A doubtful letter is settled by how Sanskrit runs.') : left('lm'),
             Pack().hasPart(m, 'spacer') ? U.el('li', { 'data-part': 'spacer' }, 'Word spacer ' + runOf(man, 'spacer') + size('spacer') + (cards('spacer').texts ? ', learned from ' + cards('spacer').texts : '')) : left('spacer'),
             U.el('li', { 'data-part': 'runtime' }, 'ONNX Runtime Web ' + m.runtime.version + size('runtime') + ' (' + m.runtime.licence + '), ' + (m.runtime.variant === 'webgpu' ? 'with WebGPU' : 'WebAssembly only')),
-            U.el('li', null, 'Weights under ' + licencesOf(man) + '.')),
-          hasLm ? U.el('label', { class: 'field checkbox' }, useLm, U.el('span', null, 'Read with the language model (untick to read letter by letter, as the recogniser sees them)')) : null);
+            U.el('li', null, 'Weights under ' + licencesOf(man) + '.')));
       } else status.append(U.el('p', null, 'No recognition pack in this browser yet.'));
       const src = U.el('input', { type: 'text', value: Pack().source(), 'aria-label': 'Site of the recognition packs', 'data-recog': 'source' });
       const list = U.el('div', { class: 'recog-list', 'data-recog': 'packs' });
       const bar = U.el('progress', { max: 1, value: 0, hidden: true }), say = U.el('p', { class: 'help', 'data-recog': 'progress' });
       const progress = (pr) => { bar.hidden = false; bar.value = pr.total ? pr.got / pr.total : 0; say.textContent = pr.name + ' · ' + MB(pr.got) + (pr.total ? ' of ' + MB(pr.total) : ''); };
-      const done = (rec) => { bar.hidden = true; say.textContent = ''; U.toast('Recognition pack ' + rec.pack + ' kept in this browser' + (rec.fetched < rec.bytes ? ' (' + MB(rec.fetched) + ' fetched; the rest was here already)' : ''), 'ok'); RV.stop(); draw(); };
+      const done = (rec) => { bar.hidden = true; say.textContent = ''; U.toast('Recognition pack ' + rec.pack + ' installed in this browser' + (rec.fetched < rec.bytes ? ' (' + MB(rec.fetched) + ' fetched; the rest was here already)' : ''), 'ok'); RV.stop(); draw(); };
       const fail = (err) => { bar.hidden = true; say.textContent = ''; U.toast(err.message || String(err), 'err', 8000); };
       const fetchPack = (pl, want) => Pack().install(pl.source, pl.pack, progress, want).then(done, fail);
       const check = async () => {
@@ -1134,17 +1137,18 @@
       const backend = U.el('select', { 'aria-label': 'How the models run', onchange: () => { Pack().savePrefs({ backend: backend.value }); RV.stop(); } },
         U.el('option', { value: 'auto', selected: prefs.backend !== 'wasm' }, 'WebGPU where this browser has it (faster), else WebAssembly'),
         U.el('option', { value: 'wasm', selected: prefs.backend === 'wasm' }, 'WebAssembly only'));
-      const dv = ME.HTR ? ME.HTR.doubtBelow() : 7;
-      const doubt = U.el('select', { 'aria-label': 'Mark the letters the model was unsure of', 'data-recog': 'doubt', onchange: () => {
-        Pack().savePrefs({ doubt: +doubt.value });
+      const dv = ME.HTR ? ME.HTR.doubtBelow() : 70;
+      const dSay = (v) => (v > 0 ? 'under ' + v + ' %' : 'none marked');
+      const dOut = U.el('output', { 'data-recog': 'doubt-value' }, dSay(dv));
+      const doubt = U.el('input', { type: 'range', min: 0, max: 100, step: 1, value: dv, 'aria-label': 'Mark the letters the model was unsure of: those under this probability', 'data-recog': 'doubt', oninput: () => {
+        dOut.textContent = dSay(+doubt.value);
+        Pack().savePrefs({ doubtPct: +doubt.value });
         const A = App();
         if (ME.HTR && A && A.project && A.entries[A.idx]) ME.HTR.doubt(A.project, A.entries[A.idx].label);
-      } }, [[0, 'Not marked'], [5, 'Under 50 %: fewest marks, about half of them mistakes, a tenth of the mistakes'], [7, 'Under 70 %: about a third of the mistakes, a quarter of the marks wrong'], [9, 'Under 90 %: more than half the mistakes, the most marks']]
-        .map(([v, t]) => U.el('option', { value: String(v), selected: v === dv }, t)));
+      } });
       const ask = U.el('input', { type: 'checkbox', checked: !!prefs.askTraining && RV.CONSENT.approved, disabled: !RV.CONSENT.approved, 'data-recog': 'ask', onchange: () => Pack().savePrefs({ askTraining: ask.checked }) });
       host.append(
         U.el('h4', null, 'Recognition pack'), status,
-        U.el('p', { class: 'help' }, 'The models that read folio sides (a line segmenter, a line recogniser for Devanagari, a language model of Sanskrit and a Sanskrit word spacer) and the runtime that runs them, fetched once and kept in this browser: recognition then runs here, offline, and sends nothing anywhere. The runtime, the segmenter and the recogniser are required; the language model and the word spacer may be left out. A file already in this browser (the same checksum) is not fetched again, and every file is checked against the checksum its manifest gives.'),
         U.el('label', { class: 'field' }, U.el('span', null, 'Site'), src),
         U.el('div', { class: 'btn-row' },
           U.el('button', { class: 'btn small', 'data-action': 'check-packs', onclick: check }, 'Read the site again'),
@@ -1152,12 +1156,14 @@
           m ? U.el('button', { class: 'btn small ghost', 'data-action': 'remove-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(); draw(); } } }, 'Remove') : null),
         list, bar, say,
         U.el('label', { class: 'field' }, U.el('span', null, 'How the models run'), backend),
-        U.el('label', { class: 'field' }, U.el('span', null, 'Mark the letters the model was unsure of, in lines proposed and not yet changed or accepted'), doubt),
-        U.el('p', { class: 'help' }, 'Each letter read has the model\'s own probability for it. The ones under the threshold are put on a red ground, so that proofreading goes to them first; a line loses its marks once you change or accept it. Many mistakes are made with confidence, though (a letter or a virama left out has no letter to mark), so a line without marks still needs reading.'),
+        U.el('label', { class: 'field recog-doubt' }, U.el('span', null, 'Mark the letters the model was unsure of, in lines proposed and not yet changed or accepted: ', dOut), doubt),
         U.el('h4', null, 'Training the models'),
         U.el('label', { class: 'field checkbox' }, ask, U.el('span', null, 'Ask me, for each manuscript I read here, whether its corrected lines may help train the recognition models')),
         U.el('p', { class: 'help' + (RV.CONSENT.approved ? '' : ' recog-draft') }, RV.CONSENT.approved ? 'Off unless you tick it. Nothing is ever contributed without a yes for that manuscript, and then only as a sealed file you send yourself, attached to a GitHub issue.' : DRAFT_NOTE),
-        U.el('button', { class: 'btn small ghost', onclick: () => RV.showConsentText() }, 'Read the consent text…'));
+        U.el('button', { class: 'btn small ghost', onclick: () => RV.showConsentText() }, 'Read the consent text…'),
+        U.el('h4', null, 'About the pack'), partsBox,
+        U.el('p', { class: 'help', 'data-recog': 'about-pack' }, 'The models that read folio sides (a line segmenter, a line recogniser for Devanagari, a language model of Sanskrit and a Sanskrit word spacer) and the runtime that runs them, fetched once and installed in this browser: recognition then runs here, offline, and sends nothing anywhere. The runtime, the segmenter and the recogniser are required; the language model and the word spacer may be left out. A file already in this browser (the same checksum) is not fetched again, and every file is checked against the checksum its manifest gives.'),
+        U.el('p', { class: 'help', 'data-recog': 'about-doubt' }, 'The letters the model was unsure of: each letter read has the model\'s own probability for it, and the ones under the threshold chosen above are put on a red ground, so that proofreading goes to them first; a line loses its marks once you change or accept it. Measured on three manuscripts\' corrected pages: under 50 %, the fewest marks, about half of them mistakes, a tenth of the mistakes; under 70 % (the threshold to begin with), about a third of the mistakes, a quarter of the marks wrong; under 90 %, more than half the mistakes, the most marks. 0 marks none. Many mistakes are made with confidence, though (a letter or a virama left out has no letter to mark), so a line without marks still needs reading.'));
       check();          // the site's newest pack at once: reading index.json and one manifest sends nothing
     };
     draw();
@@ -1166,7 +1172,7 @@
 
   // the palette and the tag key with J
   if (ME.Commands && ME.Commands.REG && !ME.Commands.REG.some((c) => c.id === 'recognise')) {
-    ME.Commands.REG.push({ id: 'recognise', label: 'Recognise folio sides…', key: 'J', group: 'tools', desc: 'Read this folio side (or this and the next) with the recognition models kept in this browser (Settings › Recognition): its lines are proposed in the empty lines of its blocks.', run: () => RV.recognise() });
+    ME.Commands.REG.push({ id: 'recognise', label: 'Recognise folio sides…', key: 'J', group: 'tools', desc: 'Read this folio side (or this and the next) with the recognition models installed in this browser (Settings › Recognition): its lines are proposed in the empty lines of its blocks.', run: () => RV.recognise() });
   }
 
   ME.RecogView = RV;

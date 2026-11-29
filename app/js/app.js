@@ -719,7 +719,7 @@
     const pc = (v) => (c.band ? v + '–' + (v + 9) : String(v)) + ' %';
     host.append('OCR', U.el('span', { class: 'ak' }, c.aksara), pc(c.pct));
     const below = ME.HTR.doubtBelow();
-    host.classList.toggle('low', below > 0 && c.pct < 10 * below);
+    host.classList.toggle('low', below > 0 && c.pct < below);
     host.title = 'How sure the recogniser was of this akṣara' + (hover ? ' (under the mouse)' : ' (before the cursor)') + ': ' + pc(c.pct) + ', its least sure letter'
       + (c.band ? ' (read before the exact figure was kept: in tenths only)' : '') + '. Letter by letter: ' + c.letters.map(([l, v]) => (/[ऀ-ःऺ-ॏॢॣ]/.test(l) ? '◌' + l : l) + ' ' + pc(v)).join(' · ');
     host.classList.toggle('lm', !!c.lm);
@@ -1616,7 +1616,9 @@
     };
     ['f-b', 'f-c', 'f-inv', 'f-gray'].forEach((id) => $(id).addEventListener('input', onFilter));
     $('f-reset').onclick = () => { $('f-b').value = 100; $('f-c').value = 100; $('f-inv').checked = false; $('f-gray').checked = false; onFilter(); };
-    $('f-done').onclick = () => { $('filters-pop').hidden = true; }; // (the values apply as the sliders move)
+    // the values apply as the sliders move; Apply keeps them and puts the box away, as Esc does
+    $('f-done').onclick = () => { $('filters-pop').hidden = true; };
+    $('filters-pop').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); $('filters-pop').hidden = true; } });
 
     // editor zoom
     const setEd = (z) => {

@@ -99,7 +99,6 @@ body.sidebar-open #sidebar { display: flex; }
 .filters-pop label.check { display: flex; align-items: center; gap: 6px; }
 .filters-pop .f-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .filters-pop .btn { color: #eee5d6; }
-.filters-pop #f-done { display: none; } /* (a phone: the pop-up is put away with it) */
 .calib-bar {
   position: absolute; left: 0; right: 0; top: 0; height: 48px; z-index: 7;
   display: flex; gap: 10px; align-items: center; background: #fffaf0; color: var(--ink);

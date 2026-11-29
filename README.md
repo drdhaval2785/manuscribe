@@ -86,7 +86,7 @@ internet, install it:
 - **iPad, iPhone:** in Safari, **Share → Add to Home Screen**, and open it from its icon.
 
 On a Mac, iPad or iPhone, the installed Manuscribe keeps its work apart from Safari's. If you have
-already worked in Safari, click **Back up everything** there first, then **Open…** that file in the
+already worked in Safari, click **Back up everything** there first, then **Open a backup or file…** that file in the
 installed Manuscribe. (Chrome and Edge share the work between the browser and the installed app.)
 A new version is offered with a **Reload** when there is one.
 
@@ -195,7 +195,7 @@ and offers **Download .xml** and **Download .html**.
   may go; the passage stays marked), and the sheet names what the tag will go round. The side panel (**◧**) is a
   sheet over the text, closed by a tap beside it or by its **✕**; it does not open on its own on a phone,
   whatever the computer chose. The scan's controls (zoom, Leaf or Page, rotate, brightness, whose pop-up has
-  **Done** to put it away) are in the folio bar's **⋯** menu, above the folio's own, and **⌖** Calibrate is a
+  **Apply** to put it away, as on a computer) are in the folio bar's **⋯** menu, above the folio's own, and **⌖** Calibrate is a
   button in the bar, calibrated or not, since
   some manuscripts need calibrating on every folio side (on a computer a calibrated folio's **Recalibrate** is in
   the Folio tab): nothing lies over a scan three lines tall but **↩ Follow**, which appears at its corner when
@@ -548,7 +548,7 @@ Above the steps: **‹ Start**, the title, **Export…** (every output, see [Pub
   these controls. The last item, **Switch tools on or off…**, opens Settings.
 - **3 Publish** is described below.
 - **Export › Edition package** saves a ZIP of plain files, for backup and for moving between computers or
-  editors; **Open…** on the start screen reads it back. The edition reminds you when it has never been exported,
+  editors; **Open a backup or file…** on the start screen reads it back. The edition reminds you when it has never been exported,
   or when the last export is 7 days old and the work has changed. PDFs are never in the package: each is
   recorded by name, size and SHA-256. **Export › TEI for Saktumiva** (with the South Asian pack) saves one TEI
   file per witness of the chosen work, to collate in [Saktumiva](https://chchch.github.io/saktumiva/).
@@ -1156,8 +1156,8 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   under a threshold is put on a red ground in the proposed lines, whole (a conjunct is one akṣara; Safari would not
   paint a mark on a virama or the second consonant of a conjunct alone), its text black like all proposed text, so that
   proofreading goes to them first; a line loses its marks
-  once you change or accept it. Settings › Recognition chooses the threshold (under 50, 70, the default, or 90 %) or
-  none. Measured on three manuscripts' corrected pages: under 70 %, 6–10 % of the letters are marked and about a third
+  once you change or accept it. Settings › Recognition chooses the threshold on a slider,
+  from 0 (none marked) to 100 %, 70 % to begin with. Measured on three manuscripts' corrected pages: under 70 %, 6–10 % of the letters are marked and about a third
   of the mistakes are among them; under 90 %, 14–22 % and more than half. Many mistakes are made with confidence (a
   letter or a virama left out has no letter to mark), so a line without marks still needs reading. Under the mouse, or
   before the cursor, the status bar says how sure the recogniser was of that akṣara (*OCR र 92 %*), and where the
@@ -1301,10 +1301,10 @@ the print page and PDF, the Markdown, the reader and the LaTeX.
 
 **Recognition** is about this browser, as Interface is: the recognition pack (see
 [Recognition in this browser](#recognition-in-this-browser)): the site the packs come from, the newest pack with the
-parts to keep ticked, **Older models**, **Read a pack from a folder…**; whether to read with the language model; how
+parts to install ticked, **Older models**, **Read a pack from a folder…**; whether to read with the language model; how
 the models run (WebGPU where the browser has it, else WebAssembly, or WebAssembly only); which letters the model was
-unsure of are marked (under 50, 70 or 90 %, or none); and whether to be asked, for each manuscript, if its corrected
-lines may help train the models.
+unsure of are marked (a slider, from 0, none, to 100 %); and whether to be asked, for each manuscript, if its corrected
+lines may help train the models. At its foot, **About the pack** says what each part of the pack installed is.
 
 ## Saving and backups
 
@@ -1313,7 +1313,7 @@ the browser's data deletes it, and Safari clears the data of a website not visit
 (not of an installed app), so keep it outside the browser too. The start screen says when it last was.
 
 - **Back up everything** (start screen) saves one file, `Manuscribe backup <date>.zip`, with every
-  transcription and every edition, its collation tables and decisions included. **Open…** reads it
+  transcription and every edition, its collation tables and decisions included. **Open a backup or file…** reads it
   back: what is not in the browser is added, and what is there is replaced only where the backup's
   copy is newer. The PDFs are not in it; Manuscribe asks for each when it is opened.
 - **Keep backups in a folder…** (Chrome and Edge): choose a folder once, in Documents or Dropbox for
@@ -1323,7 +1323,7 @@ the browser's data deletes it, and Safari clears the data of a website not visit
 - **A reminder:** after an hour of work kept only in the browser, a bar offers a backup (or, in
   Chrome and Edge, a folder for backups). **Later** puts it off for an hour.
 
-- **Export › Backup file** (Ctrl/⌘+S) saves a `.manuscribe.json` file. **Open…** on the start screen
+- **Export › Backup file** (Ctrl/⌘+S) saves a `.manuscribe.json` file. **Open a backup or file…** on the start screen
   reads it back, and reads older `.lipikara.json` files too. Use this to keep a copy and to move to
   another computer.
 - **Automatic backups:** one every 20 minutes while you work, the last 25 kept. To restore one, go to

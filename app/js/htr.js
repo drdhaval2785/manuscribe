@@ -287,12 +287,19 @@
      of its letters is under the threshold: the unit the status bar's figure gives (H.confAt), and one every engine
      paints (WebKit paints nothing for a range over a virama or the second consonant of a conjunct alone, 27 November
      2026). e.confs: a digit for each character of the proposed text, its probability in tenths, a space where the
-     text has one. A line edited or accepted loses its marks. The threshold, in tenths, is Settings › Recognition's
-     (RecogPack prefs.doubt: 0 off; 7, under 70 %, unless chosen otherwise). Measured with ft4 on three manuscripts'
+     text has one; e.pcts, where the line has it, two digits a character, its probability in whole per cent. A line edited
+     or accepted loses its marks. The threshold, in per cent, is Settings › Recognition's slider (RecogPack
+     prefs.doubtPct: 0 none; 70 unless chosen otherwise; a choice of the earlier three steps, prefs.doubt in tenths,
+     carries over); a letter known only in tenths is compared by the lower end of its tenth. Measured with ft4 on three manuscripts'
      corrected pages, 24 November 2026, by letter: under 70 %, 6-10 % of letters marked and 29-37 % of the mistakes
      among them; under 90 %, 14-22 % and 51-58 %; under 50 %, 1 % and 10 %. -> the number of runs of akṣaras marked */
   H.DOUBT = 'recog-doubt';
-  H.doubtBelow = () => { const v = ME.RecogPack && ME.RecogPack.prefs().doubt; return v === undefined || v === null ? 7 : +v; };
+  H.doubtBelow = () => {
+    const pr = (ME.RecogPack && ME.RecogPack.prefs()) || {};
+    if (pr.doubtPct !== undefined && pr.doubtPct !== null) return +pr.doubtPct;
+    if (pr.doubt !== undefined && pr.doubt !== null) return 10 * pr.doubt;
+    return 70;
+  };
   H.doubt = function (p, label, root) {
     if (typeof CSS === 'undefined' || !CSS.highlights || typeof Highlight === 'undefined') return 0;
     const below = H.doubtBelow(), pg = p && label && p.pages[label], ranges = [];
@@ -305,7 +312,8 @@
         const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         for (let n = walk.nextNode(), off = 0; n; off += n.data.length, n = walk.nextNode()) nodes.push([n, off]);
         const at = (k) => { for (let j = nodes.length - 1; j >= 0; j--) if (nodes[j][1] <= k) return [nodes[j][0], k - nodes[j][1]]; return null; };
-        const low = (k) => e.confs[k] !== ' ' && +e.confs[k] < below;
+        const pc = typeof e.pcts === 'string' && e.pcts.length === 2 * e.confs.length ? e.pcts : null;
+        const low = (k) => e.confs[k] !== ' ' && (pc ? +pc.slice(2 * k, 2 * k + 2) : 10 * +e.confs[k]) < below;
         const text = el.textContent;
         const next = (a) => (ME.Editor && ME.Editor.nextAksaraEnd ? ME.Editor.nextAksaraEnd(text, a) : a + 1);
         // runs of akṣaras with a letter under the threshold, each run one range (a space ends a run)

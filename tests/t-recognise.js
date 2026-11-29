@@ -143,13 +143,20 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       // an optional part unticked: the button lets it go
       const sp = card && card.querySelector('input[data-part="spacer"]');
       if (sp) { sp.checked = false; sp.dispatchEvent(new Event('change')); out.untick = card.querySelector('[data-action="fetch-pack"]').textContent; sp.checked = true; sp.dispatchEvent(new Event('change')); }
+      // the controls first, what the pack is at the foot; the threshold of doubtful letters on a slider
+      const at = (sel) => host.querySelector(sel), before = (a, b) => !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+      const dv = at('[data-recog="doubt"]');
+      out.layout = { heads: Array.from(host.querySelectorAll('h4')).map((h) => h.textContent), aboutLast: before(dv, at('[data-recog="about-pack"]')) && before(at('[data-recog="about-pack"]'), at('[data-recog="about-doubt"]')),
+        slider: !!dv && dv.type === 'range' && dv.min === '0' && dv.max === '100' && /under \d+ %/.test(at('[data-recog="doubt-value"]').textContent) };
       host.remove();
       return out;
     }, url, index.packs.length - 1);
-    T.check('Settings shows the newest pack first, with its five parts, the runtime, segmenter and recogniser required, all kept (' + panel.total + ')',
-      panel.pack === index.latest && panel.newest && panel.rows === 4 + (nLm ? 1 : 0) && panel.fixed.join() === 'runtime,segmenter,recogniser' && panel.button === 'Kept' && panel.total.includes((added.total / 1e6).toFixed(1) + ' MB'), panel);
+    T.check('Settings shows the newest pack first, with its five parts, the runtime, segmenter and recogniser required, all installed (' + panel.total + ')',
+      panel.pack === index.latest && panel.newest && panel.rows === 4 + (nLm ? 1 : 0) && panel.fixed.join() === 'runtime,segmenter,recogniser' && panel.button === 'Installed' && panel.total.includes((added.total / 1e6).toFixed(1) + ' MB'), panel);
     T.check('the older packs only when “Older models” is opened (' + (index.packs.length - 1) + ')', panel.olderClosed && panel.olderCards === index.packs.length - 1, panel);
-    T.check('an optional part unticked in a kept pack is let go by the button', panel.untick === 'Keep the parts ticked', panel);
+    T.check('an optional part unticked in an installed pack is let go by the button', panel.untick === 'Install the parts ticked', panel);
+    T.check('the panel puts its controls first (the pack, how the models run, the threshold, training) and what the pack is at its foot; the threshold of doubtful letters is a slider from 0 to 100 %',
+      panel.layout && panel.layout.heads.join('|') === 'Recognition pack|Training the models|About the pack' && panel.layout.aboutLast && panel.layout.slider, panel.layout);
 
     // ---- the worker on the reference's fixture pages
     const pages = fixturePages();
@@ -347,20 +354,34 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
         el.dispatchEvent(new InputEvent('input', { bubbles: true }));
         afterEdit = { got: hl(), want: want - runs(x, 7) };
       }
-      ME.RecogPack.savePrefs({ doubt: 0 }); H.doubt(p, e.label); const off = hl();
-      ME.RecogPack.savePrefs({ doubt: 9 }); H.doubt(p, e.label); const at90 = hl();
+      ME.RecogPack.savePrefs({ doubtPct: 0 }); H.doubt(p, e.label); const off = hl();
+      ME.RecogPack.savePrefs({ doubtPct: 90 }); H.doubt(p, e.label); const at90 = hl();
       // at 90 %: the runs of akṣaras with a letter under 90 % in the lines still unchanged (the edited one has lost its
       // marks; runs under 70 % an akṣara or two apart join into one, so there may be fewer runs than at 70 %, never fewer akṣaras)
       const want90 = shown.filter(([i]) => !withMarks || i !== withMarks[0]).reduce((a, [, x]) => a + runs(x, 9), 0);
-      ME.RecogPack.savePrefs({ doubt: 7 }); H.doubt(p, e.label);
+      // at 63 %, a threshold between the tenths: the letters' whole per cent decide
+      const runsPct = (x, below) => {
+        let n = 0, prev = false;
+        for (let a = 0; a < x.text.length;) {
+          const b = Math.max(a + 1, ME.Editor.nextAksaraEnd(x.text, a));
+          let low = false;
+          for (let k = a; k < b; k++) low = low || (x.confs[k] !== ' ' && +x.pcts.slice(2 * k, 2 * k + 2) < below);
+          if (low && !prev) n++;
+          prev = low; a = b;
+        }
+        return n;
+      };
+      ME.RecogPack.savePrefs({ doubtPct: 63 }); H.doubt(p, e.label); const at63 = hl();
+      const want63 = shown.filter(([i]) => !withMarks || i !== withMarks[0]).reduce((a, [, x]) => a + runsPct(x, 63), 0);
+      ME.RecogPack.savePrefs({ doubtPct: 70 }); H.doubt(p, e.label);
       const other = shown.find(([i, x]) => (!withMarks || i !== withMarks[0]) && runs(x, 7) > 0);
       if (other) { H.accept(p, e.label, 'main', +other[0]); H.doubt(p, e.label); afterAccept = { got: hl(), want: want - (withMarks ? runs(withMarks[1], 7) : 0) - runs(other[1], 7) }; }
       const lowShare = entries.reduce((a, [, x]) => a + [...x.confs].filter((c) => c !== ' ' && +c < 7).length, 0) / entries.reduce((a, [, x]) => a + x.confs.replace(/ /g, '').length, 0);
-      return { lines: entries.length, aligned, pcts, want, first, afterEdit, afterAccept, off, at90, want90, lowShare: Math.round(1000 * lowShare) / 10, api: typeof Highlight !== 'undefined' && !!CSS.highlights };
+      return { lines: entries.length, aligned, pcts, want, first, afterEdit, afterAccept, off, at90, want90, at63, want63, lowShare: Math.round(1000 * lowShare) / 10, api: typeof Highlight !== 'undefined' && !!CSS.highlights };
     });
     T.check('every letter read keeps its probability, letter for letter with the text placed (word spaces lined up), in tenths and in whole per cent; the akṣaras with a letter under 70 % are marked whole (' + doubt.want + ' run(s), ' + doubt.lowShare + ' % of the letters), a line edited or accepted loses its marks, the setting turns them off or to 90 %',
       doubt.api && doubt.aligned && doubt.pcts && doubt.first === doubt.want && (!doubt.afterEdit || doubt.afterEdit.got === doubt.afterEdit.want) && (!doubt.afterAccept || doubt.afterAccept.got === doubt.afterAccept.want)
-        && doubt.off === 0 && doubt.at90 === doubt.want90, doubt);
+        && doubt.off === 0 && doubt.at90 === doubt.want90 && doubt.at63 === doubt.want63, doubt);
     T.check('Recognise is a button on the scan\'s toolbar; Calibrate a plain one, still there to correct blocks recognition found; and blocks found so never count as drawn for the segmenter',
       read.toolbar && !/accent/.test(read.calibrateClass) && read.calibrateShown && /found by recognition/.test(read.segmenter || ''), read);
 
