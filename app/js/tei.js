@@ -286,7 +286,9 @@
       }
       case 'corr': {
         span.classList.add('above');
-        span.appendChild(U.el('span', { class: 'float' }, TEI.plainText(content)));
+        // a lone sign on a blank base, as for additions and notes above the line
+        const said = TEI.plainText(content);
+        span.appendChild(U.el('span', { class: 'float' }, (TEI.isSignsOnly(said) ? '\u00A0' : '') + said));
         break;
       }
       case 'x-marker':

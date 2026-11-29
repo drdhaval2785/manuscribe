@@ -107,7 +107,9 @@ ME.FOLIO_CSS = String.raw`
 .t-surplus { color: #8a6d3b; text-decoration: overline; text-decoration-color: rgba(138, 109, 59, .7); }
 .t.spans { box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .12); }
 .t-retrace { text-shadow: .05em .04em 0 rgba(100, 55, 20, .55); }
-.t-hi { color: #c0321f; margin-inline: .08em; }
+/* (no margin round a vowel sign alone: Chrome stops shaping an akṣara across an inline box with a margin) */
+.t-hi { color: #c0321f; }
+.t-hi:not(.signs-only) { margin-inline: .08em; }
 .t-quote { color: var(--teal); }
 .t-note.chip.no-anchor { display: none; }
 .t-lb.chip, .t-pb.chip { font: 600 max(8px, .42em) var(--ui); color: var(--muted); vertical-align: .6em; }
@@ -125,9 +127,10 @@ ME.FOLIO_CSS = String.raw`
 .chip.above, .chip.below { display: inline-block; position: relative; width: 0; padding: 0; vertical-align: baseline; }
 .chip .float {
   position: absolute; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: .64em; line-height: 1;
-  color: var(--green); background: color-mix(in srgb, var(--paper, #f6ecd6) 70%, transparent); padding: 0 .1em; border-radius: 2px;
+  color: var(--green); background: color-mix(in srgb, var(--paper, #f6ecd6) 30%, transparent); padding: 0 .1em; border-radius: 2px;
 }
-.chip.above .float { bottom: .82em; }
+/* above the headline and the reph of the akṣara before it (सर्व‸ must not read सव), its backing light enough not to hide them */
+.chip.above .float { bottom: 1.15em; }
 .chip.below .float { top: .4em; }
 .caretmark { position: absolute; left: 0; transform: translateX(-50%); bottom: -.05em; font-size: .62em; color: var(--green); line-height: 1; }
 .t-corr.chip .float { color: var(--indigo); font-style: italic; }

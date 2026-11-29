@@ -273,8 +273,11 @@ Saktumiva's collation works best with IAST, which is the default transcription l
 - **Shift+← / →** selects character by character, so a single vowel sign can be tagged, as in
   `क<del>ि</del>`. The same keys work in the dialog text boxes.
 
-A browser draws an akṣara in one style, so a tagged sign is shown by a small mark: a deleted sign
-turns its akṣara reddish, and an added one gets a green line under the akṣara.
+A browser draws an akṣara in one style, so a tag round a vowel sign alone is shown by a small mark on its akṣara: a
+deletion turns the akṣara red; an addition written in the line, unclear, sic, supplied, highlighted and retraced text
+put a line under it (green, dotted, orange, blue, red, brown), and surplus a line above it. Chrome and Edge draw the
+akṣara whole; Safari draws the tagged sign apart, on a dotted circle, with its mark under the consonant. The text is
+stored as typed either way. A sign added above or below the line stands there, as any such addition does.
 
 ### Lines
 
@@ -340,7 +343,8 @@ far away, on another folio, without selecting all the way:
 To delete the flag, click its ×, press Esc, or press `.` again at the same place. Pressing `.`
 somewhere else moves it.
 
-The parts stay together. On export they become one element containing the `<lb/>` or `<pb/>`, and
+The parts stay together, each with a faint line under it; an addition that runs over several lines is shown in the
+line, in green, wherever it was written. On export they become one element containing the `<lb/>` or `<pb/>`, and
 editing or removing the tag changes every part.
 
 A paragraph, verse, verse-line or quotation marker that would fall inside a tag such as `<hi>` or
@@ -365,8 +369,8 @@ below the text for the top and bottom margins. The line keeps a small numbered m
   addition is cut at the marker, so that the verse begins where the scribe began it.
 - Enter or Esc returns to the line.
 - The note's number opens its dialog.
-- Text in a margin has the colour of the main text, unless a tag inside it says otherwise, such as
-  `<hi rend="red">`.
+- Text in a margin has the colour of the main text, unless a tag inside it gives one of its own, as `<hi>` does (red,
+  whatever its `rend`). A note in English (`xml:lang="en"`) is set in italics.
 
 ### Notes without a mark in the line
 
@@ -395,7 +399,9 @@ dialogs, but it is kept and exported as written.
 ### Places in the margin
 
 `top-margin`, `bottom-margin`, `left-margin` and `right-margin`. Forms such as `left` or `margin-left`
-in imported files go to the matching margin. Any other place is shown in the bottom margin.
+in imported files go to the matching margin. Any other place is shown in the bottom margin. A note with no `place` goes
+to the top margin, and an addition with no `place` above the line; the note dialog's *footer* and *appendix* are shown in
+the bottom margin.
 
 ## Tag reference
 
@@ -406,8 +412,8 @@ Settings.
 
 | Key | Tag | Means | Example |
 |---|---|---|---|
-| D | `<del>` | Struck off. `rend`: crossed out, erased, overwritten, dots above, line above, yellow pigment (haritāla), smudged, bracketed | `sarva<del rend="crossed out">vidyā</del>nām` |
-| A | `<add>` | Added by the scribe or a later hand. `place`: above, below, inline, or a margin | `sarva<add place="above">śabdā</add>nām` |
+| D | `<del>` | Struck off. `rend`: crossed out, erased, overwritten, dots above, line above, yellow pigment (haritāla), smudged, bracketed (all shown alike; the kind is kept in the file); `hand` | `sarva<del rend="crossed out">vidyā</del>nām` |
+| A | `<add>` | Added by the scribe or a later hand. `place`: above, below, inline, or a margin; `hand` | `sarva<add place="above">śabdā</add>nām` |
 | S | `<subst>` | Deleted text replaced by an addition | `sarva<subst><del rend="crossed out">vidyā</del><add place="above">śabdā</add></subst>nām` |
 | R | `<retrace>` | Written over again | `gṛhītaṃ <retrace>gṛha</retrace>śabdena` |
 | N | `<note>` | A remark. `place`, `xml:lang`, `type`, `resp`, `hand` | `niṣṭhā<note place="inline">(pa॰ 1\|1\|16)</note>` |
@@ -418,20 +424,20 @@ Settings.
 |---|---|---|---|
 | C | `<choice>` | Your correction: original and corrected reading | `va<choice><orig>ṃta</orig><corr>rta</corr></choice>mānaḥ` |
 | I | `<sic>` | Transcribed as found, without correction | `viśeṣo<sic>pa</sic>dhiḥ` |
-| E | `<supplied>` | Supplied by you. `reason` | `ta<supplied>d</supplied> dravyam` |
-| X | `<surplus>` | Superfluous, such as a repetition. `reason` | `<surplus reason="repeated after line break">naṃ</surplus>` |
-| U | `<unclear>` | Cannot be read with certainty. `reason` | `svarūpānyathā<unclear>t tānāpapaptiḥ</unclear>` |
-| G | `<gap>` | Cannot be read at all. `reason`, `unit`, `quantity` | `sā<gap reason="damaged" unit="akṣara" quantity="5"/>rvārthyam` |
+| E | `<supplied>` | Supplied by you. `reason`: omitted, damage, illegible | `ta<supplied>d</supplied> dravyam` |
+| X | `<surplus>` | Superfluous, such as a repetition. `reason`: repeated, repeated after line break, dittography | `<surplus reason="repeated after line break">naṃ</surplus>` |
+| U | `<unclear>` | Cannot be read with certainty. `reason`: faded, damaged, smudged, ambiguous akṣara, eaten by insects | `svarūpānyathā<unclear>t tānāpapaptiḥ</unclear>` |
+| G | `<gap>` | Cannot be read at all. `reason` (damaged, illegible, eaten by insects, faded, torn, stained, missing folio), `unit` (akṣara, character, word, line), `quantity` | `sā<gap reason="damaged" unit="akṣara" quantity="5"/>rvārthyam` |
 
 ### The look of the page
 
 | Key | Tag | Means | Example |
 |---|---|---|---|
-| B | `<space>` | A blank left in the line, for instance around the string hole. `unit`, `quantity`, `rend` | `ity arthaḥ<space unit="akṣara" quantity="2"/> atha ca` |
-| H | `<hi>` | Marked for emphasis, such as rubricated. `rend` | `<hi rend="rubricated">ātma vastu sva</hi>bhāvaś ca` |
-| M | `<metamark>` | A sign that is not part of the text, such as a kākapada. `function` | `tat siddhiḥ<metamark function="place marker">✗</metamark>` |
+| B | `<space>` | A blank left in the line, for instance around the string hole. `unit` (akṣara, character, line), `quantity`, `rend` (string hole, decoration) | `ity arthaḥ<space unit="akṣara" quantity="2"/> atha ca` |
+| H | `<hi>` | Marked for emphasis. `rend`: rubricated, red ink, yellow pigment, underlined, overlined, large (all shown in red; the kind is kept in the file) | `<hi rend="rubricated">ātma vastu sva</hi>bhāvaś ca` |
+| M | `<metamark>` | A sign that is not part of the text, such as a kākapada (⋎ ∧ ^ ✗ × + ° ॰ ⁘ ‸ \|). `function`: insertion, place marker, deletion, transposition, reference | `tat siddhiḥ<metamark function="place marker">✗</metamark>` |
 | \\ | `<caesura/>` | A pāda division within a line | `suvarṇarucakādi ya<caesura/>thā yuktaṃ` |
-| F | `<milestone>` | A location marker. `n`, `unit` | `<milestone n="34r4" unit="folio"/>jātir vā` |
+| F | `<milestone>` | A location marker. `n`, `unit` (folio, page, line, chapter) | `<milestone n="34r4" unit="folio"/>jātir vā` |
 | - | `<pc>` | Splits a long compound for the apparatus. Use sparingly | `aneka<pc> </pc>viṣaya` |
 
 ### The structure of the text
@@ -443,8 +449,36 @@ Settings.
 | L | `<l>` | The next line of the current verse |
 | Q | `<quote>` | A quotation from a [cited work](#cited-works-and-quotations) |
 
-These are shown as markers (¶ ❦ ‖ ❝) and may span lines and folios. On export they become properly
+These are shown as markers (¶ ❦ ‖ ❝, and ¶⟩ ❦⟩ ❞ where a paragraph, verse or quotation ends) and may span lines and folios. On export they become properly
 nested elements. You can hide the markers in Settings.
+
+### How the tags look
+
+In the typing area, and the same in the HTML page:
+
+| Tag | Shown as |
+|---|---|
+| `<del>` | struck through in red, the text dark red |
+| `<add>` above or below the line | small green text over or under the line, with a green ‸ where it goes in |
+| `<add>` in the line | green, underlined |
+| `<add>`, `<note>` in a margin | its text beside the line, outside the red rules; in the line a small numbered mark, green for an addition, red for a note |
+| `<note>` above or below the line | small green text over or under the line |
+| `<note>` in the line | a small raised red-brown mark holding its text |
+| `<subst>` | the deletion struck through, the addition above the line (or in it) |
+| `<retrace>` | a doubled brown shadow |
+| `<choice>` | the original with a violet dotted line under it, the correction above it in blue italics |
+| `<sic>` | an orange wavy line under it |
+| `<supplied>` | blue, on a pale blue ground |
+| `<surplus>` | brown, with a line above |
+| `<unclear>` | grey-brown, with a dotted line under it |
+| `<gap>` | [·····] in a dashed box, a dot for each unit (×N past twelve), or — N lines — |
+| `<space>` | a blue dashed blank, about an akṣara wide for each one left |
+| `<hi>` | red, whatever its `rend` |
+| `<metamark>` | its sign, in red |
+| `<caesura/>` | a blue ¦ |
+| `<milestone/>` | a small blue ⟨n⟩ |
+| `<pc>` | a faint ◦ |
+| `<lb/>`, `<pb/>` left in an imported line | ↵n, ⎘n |
 
 ## Keyboard shortcuts
 

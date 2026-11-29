@@ -56,6 +56,22 @@ const { launch, sleep, checks, WORK, SAMPLE } = require('./h');
   T.check('Open… with XML starts a new transcription from it', await page.evaluate(() => { const m = document.querySelector('.modal'); return !!m && /opened\.xml/.test(m.innerText); }));
   await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-foot .btn')].find((x) => /cancel/i.test(x.textContent)) || document.querySelector('.modal-head .icon-btn'); if (b) b.click(); });
   await sleep(300);
+  // tags as they look: the Tag tab's legend in the tags' own colours; a vowel sign highlighted alone with no margin (Chrome
+  // would break its akṣara); a correction that is a lone sign on a blank base, not a dotted circle
+  const looks = await page.evaluate(async () => {
+    const p = ME.Model.upgrade(ME.Model.newProject({ meta: { title: 'Looks', siglum: 'L' }, layoutType: 'linear', lines: { main: 3 }, folios: {} }));
+    p.pdf = { name: 'x.pdf', pages: 1 };
+    p.pages = { '1r': { boxes: { main: ['कुर<hi>ि</hi> <del>पद</del>', 'क<choice><orig>ा</orig><corr>ि</corr></choice>म्', ''] } } };
+    await ME.Store.putProject(p); await ME.App.open(p.id); await new Promise((r) => setTimeout(r, 300));
+    const hi = document.querySelector('#editor-pane .t-hi'), corr = document.querySelector('#editor-pane .t-corr .float');
+    const ink = getComputedStyle(document.body).getPropertyValue('--ink');
+    const legend = Array.from(document.querySelectorAll('.legend-sample')).map((s) => ({ c: [...s.classList].find((k) => /^t-/.test(k)), color: getComputedStyle(s).color }));
+    const del = legend.find((x) => x.c === 't-del'), hiL = legend.find((x) => x.c === 't-hi');
+    return { hiSigns: hi.classList.contains('signs-only'), hiMargin: getComputedStyle(hi).marginLeft, corr: corr && corr.textContent.charCodeAt(0).toString(16),
+      del: del && del.color, hiLegend: hiL && hiL.color, delOnLine: getComputedStyle(document.querySelector('#editor-pane .t-del')).color, n: legend.length };
+  });
+  T.check('tags look as described: the Tag tab’s legend in the tags’ own colours, a highlighted vowel sign without a margin that would break its akṣara, a corrected lone sign on a blank base',
+    looks.hiSigns && looks.hiMargin === '0px' && looks.corr === 'a0' && looks.n > 5 && looks.del === looks.delOnLine && looks.hiLegend === 'rgb(192, 50, 31)', looks);
   // a pañcapāṭha's side columns: room at each side of their lines, on screen and in the HTML page
   const pan = await page.evaluate(async () => {
     const p = ME.Model.upgrade(ME.Model.newProject({ meta: { title: 'Pan', siglum: 'P' }, layoutType: 'pancapatha', lines: { main: 4, top: 2, bottom: 2, left: 6, right: 6 }, folios: {} }));
