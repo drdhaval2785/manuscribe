@@ -39,6 +39,24 @@ const { launch, sleep, checks, WORK, SAMPLE, crashed } = require('./h');
     return { shown, label, visible, kept, esc };
   });
   T.check('on a computer the brightness box has Apply, which keeps the brightness chosen and puts the box away; Esc puts it away too', bright.shown && bright.label === 'Apply' && bright.visible && bright.kept && bright.esc, bright);
+  // the help (F1) lists the recognition keys, the scan's click and the keys of an edition, and opens the short guide;
+  // the guide is between Settings and the help in the top bar too
+  const help = await page.evaluate(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms));
+    const shut = async () => { document.querySelector('.modal-head .icon-btn').click(); await w(100); };
+    document.getElementById('btn-help').click(); await w(150);
+    const m = document.querySelector('.modal'), text = m.innerText, heads = [...m.querySelectorAll('h3')].map((h) => h.textContent);
+    [...m.querySelectorAll('.modal-foot .btn')].find((b) => b.textContent === 'The guide').click(); await w(150);
+    const g = document.querySelector('.modal'), title = g.querySelector('.modal-head h2').textContent, steps = [...g.querySelectorAll('.guide-step h3')].map((h) => h.textContent);
+    const examples = g.querySelectorAll('.guide-ex').length;
+    await shut();
+    document.getElementById('btn-guide').click(); await w(150);
+    const again = !!document.querySelector('.modal .guide'); await shut();
+    const ids = [...document.querySelectorAll('#topbar button')].map((b) => b.id), at = ids.indexOf('btn-guide');
+    return { heads, j: /Recognise folio sides/.test(text), y: /Accept every line proposed/.test(text), scan: /Click on the scan/.test(text), text: /Make the proposed reading your decision/.test(text), table: /Merge with the next column/.test(text), title, steps, examples, again, between: at > 0 && ids[at - 1] === 'btn-settings' && ids[at + 1] === 'btn-help' };
+  });
+  T.check('the help lists recognition (J, Y, ⇧Y), the click on the scan, and the keys of an edition’s text and letter table', help.heads.includes('Recognition and the scan') && help.heads.includes('In an edition') && help.j && help.y && help.scan && help.text && help.table, help);
+  T.check('its The guide opens a short guide of seven steps, from the PDF to the edition, with examples; Guide in the top bar, between ⚙ and ?, opens it too', help.title === 'A short guide' && help.steps.length === 7 && /^1Bring in the manuscript/.test(help.steps[0]) && /edition/.test(help.steps[5]) && help.examples >= 5 && help.again && help.between, help);
   await page.evaluate(() => document.querySelector('[data-tab="ms"]').click());
   await sleep(300);
   const ms = await vis('#tab-ms');
@@ -52,6 +70,7 @@ const { launch, sleep, checks, WORK, SAMPLE, crashed } = require('./h');
   // Open… with an XML transcription: a new transcription, from it
   await page.evaluate(() => ME.App.showStart());
   await sleep(400);
+  T.check('the start screen offers the short guide to someone new', await page.evaluate(async () => { document.getElementById('btn-start-guide').click(); await new Promise((r) => setTimeout(r, 150)); const ok = !!document.querySelector('.modal .guide'); document.querySelector('.modal-head .icon-btn').click(); await new Promise((r) => setTimeout(r, 100)); return ok; }));
   await open(path.join(dir, 'opened.xml'));
   T.check('Open… with XML starts a new transcription from it', await page.evaluate(() => { const m = document.querySelector('.modal'); return !!m && /opened\.xml/.test(m.innerText); }));
   await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-foot .btn')].find((x) => /cancel/i.test(x.textContent)) || document.querySelector('.modal-head .icon-btn'); if (b) b.click(); });

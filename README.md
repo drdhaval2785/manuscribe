@@ -502,10 +502,19 @@ Each letter takes ⌃⌥ on a Mac by default, or Alt on Windows and Linux.
 | Enter | edit the tag at the cursor | | Backspace | remove the tag at the cursor |
 | PgDn / ] | next folio side | | PgUp / [ | previous folio side |
 | K | typing scheme on / off | | / or F1 | help |
-| . | mark where a tag starts | | | |
+| . | mark where a tag starts | | J | recognise folio sides |
+| Y | accept the line proposed | | ⇧Y | accept every line proposed on the side |
 
 Without the modifier: **Ctrl/⌘+S** saves a backup file, **Ctrl/⌘+Z** undoes, **F1** opens the help, and
-**⌥/Alt + arrows** jump between blocks.
+**⌥/Alt + arrows** jump between blocks. A click on the scan goes to the line clicked, the cursor at the letter under
+the pointer; **Ctrl/⌘ + wheel** zooms the scan.
+
+In an edition's Collate step the keys take no modifier, and act where the text or the table has the focus. In
+**Text**: **N** and **P** (or ↓ ↑) go to the next and previous place of variation, **1**–**9** choose a reading,
+**A** makes the proposed reading your decision, **E** emends, **Delete** withdraws the decision, and **]** and **[**
+go to the next and previous block. In the letter table: the arrows select a cell (Shift widens the selection),
+**⌥/Alt + ← →** move a reading, **N** and **P** go to the next and previous difference, and **M**erge, **S**plit,
+s**W**ap, **B**oundary, **L**ock and **T**ransposition act on the selection. The help (**F1**) lists them all.
 
 ## Cited works and quotations
 

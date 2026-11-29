@@ -55,7 +55,7 @@ function scanPdf() {
       const small = [...document.querySelectorAll('#topbar button, #statusbar button, #midbar button, .pdf-tools button')].filter((b) => shown(b)).filter((b) => { const x = b.getBoundingClientRect(); return x.height < 32 || x.width < 28; }).map((b) => b.id || b.className);
       return {
         vw: window.innerWidth, docW: document.documentElement.scrollWidth, font: line ? parseFloat(getComputedStyle(line).fontSize) : 0,
-        edZoom: ME.Editor.zoom, pdfZoom: ME.PdfView.zoom, lineView: !!document.querySelector('.folio.line-view'), mid: r('#midbar').height, tags: shown(document.getElementById('btn-tags')), toolbar: shown(document.getElementById('toolbar')),
+        guide: shown(document.getElementById('btn-guide')), edZoom: ME.Editor.zoom, pdfZoom: ME.PdfView.zoom, lineView: !!document.querySelector('.folio.line-view'), mid: r('#midbar').height, tags: shown(document.getElementById('btn-tags')), toolbar: shown(document.getElementById('toolbar')),
         // (buttons for a finger where the pointer is one: Playwright's Firefox and WebKit here are not touch screens)
         small: matchMedia('(pointer: coarse)').matches ? small : [], projectUi: { ed: ME.App.project.ui.editorZoom || 1, pdf: ME.App.project.ui.pdfZoom || 1 },
         // the computer's layout: the status bar with its controls, the scan's zoom buttons and View menu, no ⋯ menus
@@ -72,6 +72,7 @@ function scanPdf() {
     T.check('on a phone the typing area is the line view, its letters a size that can be read (' + phone.font.toFixed(1) + ' px)', phone.lineView && phone.font >= 15 && phone.edZoom === 1, phone);
     T.check('the folio bar is one row, with a Tags button; buttons are big enough for a finger; no page scrolls sideways', phone.mid <= 56 && phone.tags && !phone.toolbar && !phone.small.length && phone.docW <= phone.vw, phone);
     T.check('the sizes are the device’s own: the project’s stay as they were', phone.projectUi.ed === 1 && phone.projectUi.pdf === 1, phone.projectUi);
+    T.check('the header keeps its icons: the guide is not in it (the start screen and the help open it)', !phone.guide, phone.guide);
     const sheet = await page.evaluate(async () => {
       document.getElementById('btn-tags').click();
       await new Promise((r) => setTimeout(r, 100));
@@ -291,7 +292,7 @@ function scanPdf() {
     // a computer: as before
     await open(1500, 1000, false);
     const desk = await look();
-    T.check('on a computer, nothing of this: the toolbar as before, the project’s sizes, the status bar and the scan’s toolbar as they were', desk.edZoom === 1 && !desk.tags && desk.toolbar && desk.computer, desk);
+    T.check('on a computer, nothing of this: the toolbar as before, the project’s sizes, the status bar and the scan’s toolbar as they were', desk.edZoom === 1 && !desk.tags && desk.toolbar && desk.computer && desk.guide, desk);
 
     // the edition's wide tables on a phone
     // (a page made mobile is loaded again: first the size, then the edition)

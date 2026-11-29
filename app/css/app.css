@@ -345,6 +345,12 @@ kbd { font: 600 11px var(--ui); background: #fff; border: 1px solid var(--line-2
 table.keys { border-collapse: collapse; width: 100%; font-size: 13px; }
 table.keys td { padding: 3px 6px; border-bottom: 1px solid #f0e7d8; vertical-align: top; }
 table.keys td:first-child { white-space: nowrap; width: 1%; }
+/* the short guide (App.showGuide): numbered steps, each with an example set off beside a rule */
+.guide { max-width: 760px; }
+.guide-step h3 { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.guide-n { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; }
+.guide-step p { margin: 0 0 6px 28px; line-height: 1.55; }
+.guide-ex { border-left: 3px solid var(--line-2); padding: 2px 0 2px 10px; color: var(--muted); }
 .backup-list { display: grid; gap: 4px; max-height: 50vh; overflow: auto; }
 .backup-item { display: flex; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 6px; }
 .backup-item:hover { background: var(--panel-2); }
@@ -988,6 +994,8 @@ body.touch .ct-touch { display: block; }
   .save-status::before { font-size: 14px; }
   .save-status.dirty::before { content: '●'; color: #ffd27a; }
   #btn-export { padding: 5px 8px; }
+  /* the guide is reached from the start screen and from the help (?) here: the header keeps its icons */
+  #btn-guide { display: none; }
   .calib-hint { font-size: 12.5px; padding: 6px 10px; }
   .calib-bar { height: auto; min-height: 48px; flex-wrap: wrap; gap: 6px 8px; padding: 6px 10px; }
   .calib-label { flex-basis: 100%; order: 3; font-size: 12.5px; }

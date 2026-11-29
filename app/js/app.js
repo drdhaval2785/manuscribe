@@ -1524,11 +1524,81 @@
             [k('T'), 'Find any tag or command by name'],
             [k('Slash') + ' or F1', 'This help'],
           ]),
-          U.el('p', { class: 'help' }, 'Select text and press a shortcut to tag it. With nothing selected, wrapping tags (deletion, unclear…) start empty: type the text, then press the shortcut again or → to leave. Paragraph, verse and quotation markers may run across lines and folios; they become nested <p>, <lg>/<l> and <quote> on export.')),
+          U.el('p', { class: 'help' }, 'Select text and press a shortcut to tag it. With nothing selected, wrapping tags (deletion, unclear…) start empty: type the text, then press the shortcut again or → to leave. Paragraph, verse and quotation markers may run across lines and folios; they become nested <p>, <lg>/<l> and <quote> on export.'),
+          U.el('h3', null, 'Recognition and the scan'),
+          rows([
+            ...(Commands.REG.some((c) => c.id === 'recognise') ? [[k('J'), 'Recognise folio sides: the lines read are proposed in the empty lines of the blocks (Settings › Recognition installs the models)']] : []),
+            [k('Y'), 'Accept the line proposed, once corrected'],
+            [k('Y', true), 'Accept every line proposed on this folio side'],
+            ['Click on the scan', 'Go to the line clicked, the cursor at the letter under the pointer'],
+            ['Drag the scan', 'Move it by hand; ↩ Follow makes it follow the line being typed again'],
+            [(U.isMac ? '⌘' : 'Ctrl') + ' + wheel', 'Zoom the scan in or out'],
+          ])),
         U.el('div', null, U.el('h3', null, 'Tags (Saktumiva TEI)'), rows(tagRows))),
+      // the keys of an edition's Collate step, which take no modifier: they act only where the text or the table has the focus
+      U.el('h3', null, 'In an edition'),
+      U.el('div', { class: 'help-cols' },
+        U.el('div', null,
+          U.el('p', { class: 'help' }, 'Collate › Text, word by word: click the text first.'),
+          rows([
+            ['N / P  (↓ ↑)', 'Next / previous place where the witnesses differ'],
+            ['1 – 9', 'Choose that reading'],
+            ['A', 'Make the proposed reading your decision'],
+            ['E', 'Emend the place'],
+            ['Delete', 'Withdraw the decision'],
+            ['] / [', 'Next / previous block'],
+            ['Shift+click', 'Choose a range of words; Esc leaves it'],
+            [U.isMac ? '⌘Z  ⌘⇧Z' : 'Ctrl+Z  Ctrl+Shift+Z', 'Undo / redo'],
+          ])),
+        U.el('div', null,
+          U.el('p', { class: 'help' }, 'Collate › the letter table: click a cell first.'),
+          rows([
+            ['Arrows', 'Select a cell; Shift+← → widens the selection'],
+            [U.isMac ? '⌥ ← →' : 'Alt + ← →', 'Move the selected reading one column'],
+            ['N / P', 'Next / previous column where the witnesses differ'],
+            ['M · S · W', 'Merge with the next column · split this reading off · swap with the next column'],
+            ['B · L · T', 'Word boundary before the column · lock the columns · mark a transposition'],
+            [U.isMac ? '⌘Z  ⌘⇧Z' : 'Ctrl+Z  Ctrl+Shift+Z', 'Undo / redo'],
+          ]))),
       U.el('h3', null, 'Calibration'),
       U.el('p', null, 'Folio tab → Calibrate: draw the leaf and each block on the PDF. The typing area then has exactly the proportions of the manuscript and a band on the PDF follows the line you are typing.'));
-    UI.modal({ title: 'Shortcuts & tag guide', body, wide: true, buttons: [{ label: 'Close', kind: 'primary', value: null }] });
+    UI.modal({ title: 'Shortcuts & tag guide', body, wide: true, buttons: [{ label: 'The guide', value: 'guide', kind: 'ghost', left: true }, { label: 'Close', kind: 'primary', value: null }] })
+      .then((v) => { if (v === 'guide') App.showGuide(); });
+  };
+
+  /* The guide: the way from a PDF to an edition, in seven steps, each with an example. Short on purpose: the README
+     is the manual, and the help (F1) lists the keys. The keys are shown with the modifier this project uses. */
+  App.showGuide = function () {
+    const k = Commands.keyLabel;
+    const step = (n, title, text, example) => U.el('section', { class: 'guide-step' },
+      U.el('h3', null, U.el('span', { class: 'guide-n' }, String(n)), title),
+      U.el('p', null, text),
+      example ? U.el('p', { class: 'guide-ex' }, example) : null);
+    const body = U.el('div', { class: 'help-body guide' },
+      U.el('p', { class: 'help' }, 'From the scans of a manuscript to a transcription, and from several transcriptions to an edition. Everything stays in this browser.'),
+      step(1, 'Bring in the manuscript',
+        'On the start screen, click ＋ New transcription and choose the PDF of the manuscript. Give the title of the text, the siglum of this manuscript, its language and script, its layout, and the folio the first page of the PDF shows.',
+        'Example: Raghuvaṃśa, siglum A, Sanskrit in Devanagari, the first PDF page showing folio 1v, one folio side to a page.'),
+      step(2, 'Let recognition read it (OCR)',
+        'Once only: ⚙ Settings › Recognition fetches the recognition pack, which then works without the internet. Above the scan, ⚡ Recognise (' + k('J') + ') reads the folio side: its blocks are found, and its lines proposed. The letters it was unsure of are marked. If a block is found wrongly, ⌖ Calibrate lets you draw it.',
+        'Example: ⚡ Recognise › This side and the next. A side takes a few seconds.'),
+      step(3, 'Correct the lines',
+        'Click a line, or click it on the scan, and correct it against the scan beside it. A line still as recognition proposed it is marked as proposed; ' + k('Y') + ' accepts it once it is right, and ' + k('Y', true) + ' accepts every line of the side. ' + k('PageDown') + ' goes to the next folio side. Without recognition, simply type: Enter at the end of each line of the manuscript.',
+        'Example: the scan reads रामो, recognition proposed रामा: correct the vowel sign, then ' + k('Y') + '.'),
+      step(4, 'Tag what the scribe did, and the text\u2019s structure',
+        'Select the text and press its key, or click its button in the bar of tags: ' + k('D') + ' a deletion, ' + k('A') + ' an addition, ' + k('U') + ' an unclear reading, ' + k('N') + ' a note. ' + k('V') + ' begins a verse and asks for its ID, ' + k('L') + ' begins its next line, ' + k('V', true) + ' ends it; ' + k('P') + ' does the same for a paragraph. Give the IDs yourself: an edition compares its manuscripts by them.',
+        'Example: a word the scribe struck out: select it, ' + k('D') + '. The verse 1.1 of the work: ' + k('V') + ', ID v1.1.'),
+      step(5, 'Export the transcription',
+        'Export… in the top bar: TEI XML for Saktumiva and other programs, or an HTML page to read and print (Print › Save as PDF). The dialog lists any problems first.',
+        'Example: Export… › TEI XML, or an HTML page › Download .xml.'),
+      step(6, 'Make an edition from several transcriptions',
+        'On the start screen, ＋ New edition. It goes in three steps. 1 Witnesses: Add witnesses… adds the transcriptions, each with its own siglum; their IDs are checked. 2 Collate: the witnesses are compared block by block; in Text, word by word, the places where they differ are coloured: choose a reading (1–9), or emend. 3 Publish: the editor, the version and the licence; Export… then writes the edited text with its apparatus as PDF, HTML, LaTeX, Markdown or TEI.',
+        'Example: witnesses A, B and C; in block v1.1, A and B read रामः, C reads राम: the proposed text has रामः, the apparatus “रामः] C राम”.'),
+      step(7, 'Keep it safe',
+        'The work is saved in this browser as you go, but clearing the browser\u2019s data deletes it. ' + (U.isMac ? '⌘S' : 'Ctrl+S') + ' saves a backup file of a transcription; Back up everything on the start screen saves all of it. Open a backup or file… reads one back, here or on another computer.',
+        null),
+      U.el('p', { class: 'help' }, 'Every key: ? (F1). Every detail: the manual, ', U.el('a', { href: 'https://github.com/drdhaval2785/manuscribe#readme', target: '_blank', rel: 'noopener' }, 'README'), ' (online).'));
+    UI.modal({ title: 'A short guide', body, wide: true, buttons: [{ label: 'Close', kind: 'primary', value: null }] });
   };
 
   /* ---------- chrome ---------- */
@@ -1578,6 +1648,8 @@
     $('btn-export').onclick = () => { App.flush(); ME.ExportView.open({ kind: 'project', project: App.project, entry: entry() }); };
     $('btn-settings').onclick = () => App.showSettings();
     $('btn-help').onclick = () => App.showHelp();
+    $('btn-guide').onclick = () => App.showGuide();
+    $('btn-start-guide').onclick = () => App.showGuide();
     $('btn-sidebar').onclick = () => App.toggleSidebar();
     $('side-backdrop').onclick = () => App.toggleSidebar(false);
     $('side-close').onclick = () => App.toggleSidebar(false);
