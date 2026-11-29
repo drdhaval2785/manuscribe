@@ -178,9 +178,12 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     const backends = await page.evaluate(async () => {
       const P = ME.RecogPack, RV = ME.RecogView, keep = P.prefs().backend, w = (ms) => new Promise((r) => setTimeout(r, ms));
       const with_ = (b) => { P.savePrefs({ backend: b }); return P.useGpu(); };
-      const chrome = { auto: with_('auto'), webgpu: with_('webgpu'), wasm: with_('wasm') };
+      // each browser by its user agent, whichever engine runs the test (in WebKit the real one is Safari's)
       const ua = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgent');
-      Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15' });
+      const as = (s) => Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => s });
+      as('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+      const chrome = { auto: with_('auto'), webgpu: with_('webgpu'), wasm: with_('wasm') };
+      as('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15');
       const safari = { webkit: P.webkit(), auto: with_('auto'), webgpu: with_('webgpu'), wasm: with_('wasm') };
       delete navigator.userAgent;
       if (ua) Object.defineProperty(Navigator.prototype, 'userAgent', ua);
