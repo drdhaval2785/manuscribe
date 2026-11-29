@@ -653,6 +653,15 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     T.check('the layout vote: a manuscript is what half its sides with text are (tripāṭha: a top and a bottom block of two rows or more; pañcapāṭha: a side column too), blank sides not counted, too few with text no verdict; offered only against the layout chosen, a block layout questioned only when under a quarter of its sides show it',
       vote.tri === 'tripatha' && vote.lin === 'linear' && vote.pan === 'pancapatha' && vote.few === null && vote.blanks === 'tripatha'
         && JSON.stringify(vote.offers) === JSON.stringify(['tripatha', null, null, 'linear', 'pancapatha', 'tripatha', null, null]), vote);
+    // the sides looked at: those of the two folios in the middle, from a recto; all of them in a short manuscript
+    const middle = await page.evaluate(() => {
+      const side = (label, k) => ({ label, pdfPage: k + 1 });
+      const of = (labels) => ME.RecogView.surveySides({ id: 'x' }, labels.map(side), ME.RecogView.SURVEY.sides).map((e) => e.label).join(' ');
+      const rv = []; for (let f = 1; f <= 10; f++) rv.push(f + 'r', f + 'v');
+      return { twenty: of(rv), odd: of(rv.slice(1)), short: of(['1r', '1v', '2r']), k: ME.RecogView.SURVEY.sides };
+    });
+    T.check('the layout is looked at on the sides of the two folios in the middle of the manuscript (5r–6v of twenty sides), from a recto, and on all of a shorter one',
+      middle.k === 4 && middle.twenty === '5r 5v 6r 6v' && middle.odd === '5r 5v 6r 6v' && middle.short === '1r 1v 2r', middle);
     const triPdf = path.join(ROOT, 'tripatha.pdf');
     if (!fs.existsSync(triPdf)) T.skip('the layout told from the sides', 'tripatha.pdf is not in the repository folder');
     else {
@@ -695,7 +704,7 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       });
       T.check('a linear leaf in a project made tripāṭha has linear offered, and Keep keeps tripāṭha; the Manuscript tab says what was found and offered, with a button to look again',
         /looks linear/.test(offer2 || '') && kept.layout === 'tripatha' && kept.survey && kept.survey.answer === 'kept' && kept.survey.suggested === 'linear' && /declined/.test(kept.note || '') && kept.button, { offer2, kept });
-      await page.evaluate(() => { ME.RecogView.SURVEY.min = 6; });
+      await page.evaluate(() => { ME.RecogView.SURVEY.min = 4; });
     }
 
     // ---- a pañcapāṭha side read: its blocks and line counts from the rows found, as on a linear or tripāṭha side; and,

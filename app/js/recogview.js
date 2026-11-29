@@ -434,20 +434,24 @@
     else if (v === 'all') await RV.recogniseWhole({ ask: false });
   };
 
-  /* ---------- the manuscript's layout, from a dozen of its sides ---------- */
+  /* ---------- the manuscript's layout, from the sides of its two middle folios ---------- */
 
-  /* Whether a manuscript is linear, a tripāṭha or a pañcapāṭha is told from a dozen of its sides picked at random:
-     each is segmented, and the block finder, not told the layout (RecogRows.untold), names the blocks its lines fall
+  /* Whether a manuscript is linear, a tripāṭha or a pañcapāṭha is told from the sides of the two folios in its middle
+     (four sides; a manuscript is written alike through its middle, away from its covers and opening leaves): each is
+     segmented, and the block finder, not told the layout (RecogRows.untold), names the blocks its lines fall
      into. On one side alone that is too often wrong to go by (on manuscript_ocr's 57 row fixtures it found a top and a
      bottom block on 10 of 19 tripāṭha sides, and on 6 of 30 linear ones); a manuscript's vote is not. Measured on 30
      random sides of each of 22 manuscripts (24 November 2026): a top and a bottom block of two rows or more were found
      on 63-90 % of the sides of the three tripāṭha manuscripts, on 0-33 % of 17 linear ones (and on 80 % of one listed
-     linear whose leaves are written as a tripāṭha); a vote of 12 sides at one half called the tripāṭha ones so 95-100 %
-     of the time and the linear ones 0-12 %; with a side column of three rows or more as well, the one pañcapāṭha
-     manuscript pañcapāṭha 99 %, the others 0-7 %. So it is offered, never put in place unasked: the layout makes the
+     linear whose leaves are written as a tripāṭha); a vote of 12 random sides at one half called the tripāṭha ones so
+     95-100 % of the time and the linear ones 0-12 %; with a side column of three rows or more as well, the one
+     pañcapāṭha manuscript pañcapāṭha 99 %, the others 0-7 %. Four sides vote less surely than twelve (at those rates,
+     a vote of four, two at least, calls a tripāṭha one so about 85 % of the time or more, a linear one with a top and
+     bottom block on a third of its sides about 40 %), but the owner chose the middle folios (29 November 2026), and
+     their sides are the same leaves of one hand. So it is offered, never put in place unasked: the layout makes the
      blocks the text is kept in. A layout chosen as tripāṭha or pañcapāṭha is questioned only when its blocks are found
      on under a quarter of the sides (unlike). */
-  RV.SURVEY = { sides: 12, min: 6, share: 0.5, unlike: 0.25 };
+  RV.SURVEY = { sides: 4, min: 4, share: 0.5, unlike: 0.25 };
   const SURVEYED = ['linear', 'tripatha', 'pancapatha'];
   const SHORT = { linear: 'linear', tripatha: 'a tripāṭha', pancapatha: 'a pañcapāṭha' };
 
@@ -475,18 +479,16 @@
     return v.layout === 'tripatha' || share('tri') < RV.SURVEY.unlike ? v.layout : null;
   };
 
-  // the sides to look at: picked at random, the same ones each time for a manuscript (a shuffle seeded by its id), a
-  // cover or a blank leaf at either end left out where there are enough
+  // the sides to look at: k of them in the middle of the manuscript, from a recto where the sides are numbered so,
+  // the sides of its two middle folios (k 4); all of them in a manuscript with no more
   function surveySides(p, entries, k) {
-    let c = entries.filter((e) => !e.orphan && e.pdfPage);
-    if (c.length >= k + 4) c = c.slice(2, -2);
-    let s = 0;
-    for (const ch of String(p.id)) s = (Math.imul(s, 31) + ch.charCodeAt(0)) >>> 0;
-    const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
-    c = c.slice();
-    for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
-    return c.slice(0, k);
+    const c = entries.filter((e) => !e.orphan && e.pdfPage);
+    if (c.length <= k) return c.slice();
+    let from = Math.floor((c.length - k) / 2);
+    if (/v$/.test(c[from].label) && from + 1 + k <= c.length) from++;
+    return c.slice(from, from + k);
   }
+  RV.surveySides = surveySides;
 
   // the sides looked at (segmented, their blocks found, nothing read) -> the verdict, with the sides; null if stopped
   RV.surveyLayout = async function (p) {
@@ -497,7 +499,7 @@
     const bar = U.el('progress', { max: 1, value: 0 });
     let close = null, finished = false, stopped = false;
     UI.modal({ title: 'How is this manuscript laid out?', className: 'recog-survey-dialog', body: U.el('div', null,
-      U.el('p', null, 'Before it is read, ' + sides.length + ' of its folio sides, picked at random, are looked at to see whether it is written line after line, or as a main text with a commentary round it.'), say, bar),
+      U.el('p', null, 'Before it is read, ' + sides.length + ' of its folio sides, those of the folios in its middle, are looked at to see whether it is written line after line, or as a main text with a commentary round it.'), say, bar),
     buttons: [{ label: 'Skip', value: 'skip', kind: 'ghost' }], onOpen: (d, c) => { close = c; } })
       .then(() => { if (!finished) stopped = true; });
     const found = [];
@@ -972,7 +974,7 @@
     const ls = p.layoutSurvey;
     out.push(U.el('p', { class: 'help', 'data-recog': 'layout-survey' }, ls
       ? 'Its layout, from ' + ls.sides + ' folio sides looked at on ' + ls.at.slice(0, 10) + ': ' + (ls.layout ? SHORT[ls.layout] + ' (' + ls.tri + ' of ' + ls.text + ' with text in blocks above and below' + (ls.pan ? ', ' + ls.pan + ' beside too' : '') + ')' : 'too few with text to tell') + (ls.suggested ? '; ' + Model.LAYOUTS[ls.suggested].label + ' was offered, and ' + (ls.answer === 'used' ? 'taken' : 'declined') : '') + '.'
-      : 'Its layout is looked at from a dozen of its folio sides before it is first read.'),
+      : 'Its layout is looked at from the sides of its two middle folios before it is first read.'),
     U.el('button', { class: 'btn small', 'data-action': 'check-layout', onclick: async () => { if (!await needPack() || !ME.PdfView.doc || await busy()) return; await RV.checkLayout(p, { force: true }); rerenderMs(); } }, 'Look at its layout again…'));
     out.push(U.el('h4', null, 'Training the models with this manuscript'));
     if (!RV.CONSENT.approved) {

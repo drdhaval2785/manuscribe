@@ -7,18 +7,22 @@
      what the backup has newer. The PDFs are not in it: they are the editor's own files, and are asked for again.
    - A backup folder (Chrome, Edge): chosen once; Manuscribe then writes "Manuscribe backup.zip" there by itself,
      a few minutes after a change and when the window is left, with a dated copy of each day, the last seven kept.
-   - A reminder elsewhere (Safari, Firefox), or while the folder waits for permission: after an hour of work not
-     saved outside the browser, a bar offers a backup. */
+   - A reminder elsewhere (Safari, Firefox), or while the folder waits for permission: while there is work not saved
+     outside the browser, a bar offers a backup at most once every 15 minutes (the time kept in localStorage, so that
+     opening Manuscribe again does not bring it back at once), and goes by itself after ten seconds if left alone. */
 (function (ME) {
   const Safety = {};
   const { Store } = ME;
-  const HOUR = 3600 * 1000, SOON = 2 * 60 * 1000, DAYS_KEPT = 7;
+  const SOON = 2 * 60 * 1000, DAYS_KEPT = 7;
+  // the reminder: work this long outside a backup first, and as long between two reminders; shown so long, if let be
+  Safety.WAIT = 15 * 60 * 1000;
+  Safety.LINGER = 10 * 1000;
   const ls = {
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch (e) { /* this visit only */ } },
   };
   // when work was last saved outside the browser, and since when it has changed without being
-  const OUTSIDE = 'manuscribe.savedOutside', SINCE = 'manuscribe.unsavedSince';
+  const OUTSIDE = 'manuscribe.savedOutside', SINCE = 'manuscribe.unsavedSince', REMINDED = 'manuscribe.remindedAt';
   const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || 'untitled';
   const stamp = (d) => d.toISOString().slice(0, 10);
 
@@ -186,17 +190,27 @@
   Safety.flush = function () { if (timer) { clearTimeout(timer); timer = null; } return Safety.write(); };
 
   /* ---------- the reminder ---------- */
-  let snoozed = 0;
+  let lingering = null;
   Safety.check = function (now) {
     const t = now || Date.now();
-    const since = Safety.unsavedSince();
-    if (!since || t - since < HOUR || t - snoozed < HOUR || state === 'ok' || document.getElementById('safety-bar')) return false;
+    const since = Safety.unsavedSince(), last = +ls.get(REMINDED) || 0;
+    if (!since || t - since < Safety.WAIT || t - last < Safety.WAIT || state === 'ok' || document.getElementById('safety-bar')) return false;
     const bar = ME.Install && ME.Install.bar;
     if (!bar) return false;
-    const later = () => { snoozed = Date.now(); };
-    if (state === 'paused') bar('safety-bar', 'Backups to the folder “' + folder.name + '” are waiting for your permission.', { label: 'Resume backups' }, () => Safety.resume(), later);
-    else if (Safety.canFolder()) bar('safety-bar', 'Your work of the last hour is only in this browser. Choose a folder, and Manuscribe keeps a backup there by itself.', { label: 'Choose a folder…' }, () => Safety.chooseFolder(), later);
-    else bar('safety-bar', 'Your work of the last hour is only in this browser. Save a backup file of everything, to keep it safe.', { label: 'Back up everything' }, () => Safety.backupAll(), later);
+    ls.set(REMINDED, t);
+    const later = () => {};
+    // how long the work has been only in this browser: the last 20 minutes, the last hour, the last 3 hours
+    const m = Math.round((t - since) / 60000), when = m < 60 ? m + ' minutes' : m < 90 ? 'hour' : Math.round(m / 60) + ' hours';
+    let b;
+    if (state === 'paused') b = bar('safety-bar', 'Backups to the folder “' + folder.name + '” are waiting for your permission.', { label: 'Resume backups' }, () => Safety.resume(), later);
+    else if (Safety.canFolder()) b = bar('safety-bar', 'Your work of the last ' + when + ' is only in this browser. Choose a folder, and Manuscribe keeps a backup there by itself.', { label: 'Choose a folder…' }, () => Safety.chooseFolder(), later);
+    else b = bar('safety-bar', 'Your work of the last ' + when + ' is only in this browser. Save a backup file of everything, to keep it safe.', { label: 'Back up everything' }, () => Safety.backupAll(), later);
+    // left alone, it goes after a while; the pointer on it, or the keyboard in it, keeps it
+    if (lingering) clearTimeout(lingering);
+    let held = false;
+    b.addEventListener('pointerenter', () => { held = true; });
+    b.addEventListener('focusin', () => { held = true; });
+    lingering = setTimeout(() => { lingering = null; if (!held && b.isConnected) b.remove(); }, Safety.LINGER);
     return true;
   };
 
@@ -234,7 +248,7 @@
       if (rec && rec.handle) { folder = rec.handle; state = (await permitted()) ? 'ok' : 'paused'; if (state === 'ok') Safety.soon(); }
     }
     Safety.draw();
-    setInterval(() => { Safety.check(); if (document.getElementById('safety-row')) Safety.draw(); }, 5 * 60 * 1000);
+    setInterval(() => { Safety.check(); if (document.getElementById('safety-row')) Safety.draw(); }, 60 * 1000);
     // leaving the window: write now, if anything changed
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Safety.flush(); });
   };

@@ -1138,14 +1138,13 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   letter is still the recogniser's own. The lines come in as proposed lines, as
   above: only into empty lines, to be read, corrected and accepted. A side takes 1–3 s where the browser has WebGPU,
   5–10 s where it has not.
-- **The layout, looked at first.** Before a manuscript with nothing typed in it is first read, a dozen of its folio
-  sides, picked at random, are looked at (their lines found, nothing read: 3–7 s with WebGPU), and the blocks the lines
+- **The layout, looked at first.** Before a manuscript with nothing typed in it is first read, the sides of the two
+  folios in its middle are looked at (their lines found, nothing read: 1–3 s with WebGPU), and the blocks the lines
   fall into tell whether it is written line after line, as a tripāṭha (a main text with commentary above and below)
   or as a pañcapāṭha (and beside it). Where that differs from the layout chosen, the other is offered, never put in
   place unasked; **Skip** passes over the looking. One side alone is too often misread to go by, so a manuscript is what
-  at least half of its sides with text show; measured on 30 random sides of each of 22 manuscripts, a vote of 12 named
-  the tripāṭha ones so 95–100 % of the time, the pañcapāṭha one 99 %, and the linear ones tripāṭha 0–12 %. The
-  Manuscript tab says what was found, and looks again on asking. A manuscript of fewer than six sides is not looked at.
+  at least half of those four sides with text show. The Manuscript tab says what was found, and looks again on asking.
+  A manuscript of fewer than four sides is not looked at.
 - **What a side read gets.** It is marked *OCR: recognised, not yet read*. Each block in which rows were found has as
   many lines as rows, never fewer than its last line with text, its empty lines after them dropped (a block with no
   rows found keeps its count). Where no blocks were drawn on the side, its blocks are taken from the rows found, so
@@ -1321,8 +1320,9 @@ the browser's data deletes it, and Safari clears the data of a website not visit
   example, and Manuscribe writes `Manuscribe backup.zip` there by itself, a few minutes after a change
   and when you leave the window, with a dated copy of each day, the last seven kept. After the
   browser restarts it may ask once more for permission (**Resume backups**).
-- **A reminder:** after an hour of work kept only in the browser, a bar offers a backup (or, in
-  Chrome and Edge, a folder for backups). **Later** puts it off for an hour.
+- **A reminder:** while there is work kept only in the browser, a bar offers a backup (or, in Chrome and Edge, a folder
+  for backups), at most once every 15 minutes, opening Manuscribe again included. Left alone, it goes after ten seconds;
+  **Later** puts it away at once.
 
 - **Export › Backup file** (Ctrl/⌘+S) saves a `.manuscribe.json` file. **Open a backup or file…** on the start screen
   reads it back, and reads older `.lipikara.json` files too. Use this to keep a copy and to move to

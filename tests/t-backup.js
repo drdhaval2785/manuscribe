@@ -101,30 +101,46 @@ const { LANGS, make, buildInPage } = require('./languages');
   T.check('a folder chosen gets “Manuscribe backup.zip”, a backup of everything, and a copy of each day, the last seven kept', f.after.includes('Manuscribe backup.zip') && f.isBackup && dated.length === 7 && !dated.includes('Manuscribe backup 2020-01-01.zip') && f.state === 'ok', f.after);
   T.check('the start screen says where backups go; a change is written again when the window is left, and the edition no longer asks for a package', /Backups go to the folder/.test(f.row) && f.pending && f.rewritten && f.cleared && f.noEditionNag, f);
 
-  // the reminder
+  // the reminder: at most once every 15 minutes while work is only in the browser; gone after ten seconds if let be
   const rm = await page.evaluate(async () => {
-    const { Safety } = ME;
+    const { Safety } = ME, w = (ms) => new Promise((r) => setTimeout(r, ms));
     await Safety.stopFolder();
+    localStorage.removeItem('manuscribe.remindedAt');
     localStorage.setItem('manuscribe.unsavedSince', String(Date.now() - 2 * 3600 * 1000));
     const shown = Safety.check();
     const bar = document.getElementById('safety-bar');
     const withFolder = bar ? bar.textContent : '';
     bar.querySelector('.btn.ghost').click();
     const putOff = !Safety.check() && !document.getElementById('safety-bar');
-    // a browser that cannot write to a folder (Safari, Firefox), an hour after being put off
+    // not again within 15 minutes (nor after the page is opened again: the time is kept), again after them
+    const tenMin = Safety.check(Date.now() + 10 * 60 * 1000);
+    const kept = +localStorage.getItem('manuscribe.remindedAt') > 0;
+    // a browser that cannot write to a folder (Safari, Firefox), 16 minutes on
     const keep = window.showDirectoryPicker; delete window.showDirectoryPicker; window.showDirectoryPicker = undefined;
-    const later = Safety.check(Date.now() + 3 * 3600 * 1000);
+    const later = Safety.check(Date.now() + 16 * 60 * 1000);
     const without = (document.getElementById('safety-bar') || {}).textContent || '';
     window.showDirectoryPicker = keep;
     document.getElementById('safety-bar').remove();
+    // left alone it goes; the pointer on it keeps it
+    const linger = Safety.LINGER;
+    Safety.LINGER = 200;
+    Safety.check(Date.now() + 40 * 60 * 1000); await w(400);
+    const gone = !document.getElementById('safety-bar');
+    Safety.check(Date.now() + 60 * 60 * 1000);
+    document.getElementById('safety-bar').dispatchEvent(new PointerEvent('pointerenter')); await w(400);
+    const held = !!document.getElementById('safety-bar');
+    document.getElementById('safety-bar').remove();
+    Safety.LINGER = linger;
     // soon after a change, nothing
     const at = Date.now() + 5 * 3600 * 1000;
     localStorage.setItem('manuscribe.unsavedSince', String(at - 10 * 60 * 1000));
     const early = Safety.check(at);
-    return { shown, withFolder, putOff, later, without, early, canFolder: !!keep };
+    return { shown, withFolder, putOff, tenMin, kept, later, without, gone, held, early, canFolder: !!keep };
   });
   // (Safari and Firefox have no folders to offer: there, the first reminder offers the backup file too)
-  T.check('an hour of work only in the browser brings a reminder: a folder where the browser has one, a backup file where it has not; Later puts it off', rm.shown && (rm.canFolder ? /Choose a folder/ : /Back up everything/).test(rm.withFolder) && rm.putOff && rm.later && /Back up everything/.test(rm.without) && !rm.early, rm);
+  T.check('work only in the browser for 15 minutes or more brings a reminder (a folder where the browser has one, a backup file where it has not), at most once in 15 minutes, the time kept across visits; Later puts it away',
+    rm.shown && (rm.canFolder ? /Choose a folder/ : /Back up everything/).test(rm.withFolder) && /of the last 2 hours/.test(rm.withFolder) && rm.putOff && !rm.tenMin && rm.kept && rm.later && /Back up everything/.test(rm.without) && !rm.early, rm);
+  T.check('the reminder goes by itself after ten seconds when let be, and stays while the pointer is on it', rm.gone && rm.held, rm);
   T.done(page);
   } finally { await browser.close(); if (server) await stop(server); }
 })().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
