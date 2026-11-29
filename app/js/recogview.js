@@ -36,6 +36,9 @@
   const App = () => ME.App;
   const Pack = () => ME.RecogPack;
   const MB = (b) => (b / 1e6).toFixed(1) + ' MB';
+  // the layouts whose blocks the segmenter finds, by Manuscribe's own names (Model.LAYOUTS: 'pancapatha'; the
+  // reference's name for it, 'panchapatha', is RecogPage.layoutOf's, and is what a contributed side says)
+  const READ_LAYOUTS = ['linear', 'tripatha', 'pancapatha'];
   const runOf = (man, k) => { const s = (man.models[k] && man.models[k].source) || ''; return s.split('/').slice(-2, -1)[0] || k; };
 
   // the licences of a pack's weights, from its manifest: one, or each model's (packs made before 27 November 2026 name
@@ -270,7 +273,7 @@
     // gave does not vouch for the side when it is offered to train the segmenter (sideForSegmenter)
     let counts = 0;
     const type = Model.pageLayout(p, e.label);
-    if (['linear', 'tripatha', 'panchapatha'].includes(type)) {
+    if (READ_LAYOUTS.includes(type)) {
       for (const box of boxes) {
         if (!(res.boxes[box] || []).length) continue;
         const arr = pg.boxes[box] || (pg.boxes[box] = []);
@@ -296,7 +299,7 @@
     const reg = Model.regions(p, e);
     const drawn = reg && reg.boxes && Object.keys(reg.boxes).length && reg.from !== 'recognition';
     let blocks = false;
-    if (!drawn && ['linear', 'tripatha', 'panchapatha'].includes(type) && render.vw && render.vh && !render.rotation) {
+    if (!drawn && READ_LAYOUTS.includes(type) && render.vw && render.vh && !render.rotation) {
       const [rx, ry] = render.rect, found = {};
       for (const box of boxes) {
         const pts = (res.boxes[box] || []).flatMap((row) => row.outline || []);
@@ -754,7 +757,7 @@
      them (manuscript_ocr's msocr/sidequality.py). */
   RV.sideForSegmenter = function (p, e) {
     const type = Model.pageLayout(p, e.label);
-    if (!['linear', 'tripatha', 'panchapatha'].includes(type)) return { why: 'its layout is not one the segmenter learns' };
+    if (!READ_LAYOUTS.includes(type)) return { why: 'its layout is not one the segmenter learns' };
     const reg = Model.regions(p, e);
     if (!reg || !reg.boxes) return { why: 'its blocks are not drawn (Calibrate)' };
     const pg = p.pages[e.label] || {};
@@ -773,7 +776,8 @@
       if (filled !== n || first !== n) return { why: 'block ' + name + ' has ' + filled + ' line(s) of text, not ' + n };
       boxes[b] = { region: reg.boxes[b], lines: n };
     }
-    return { layout: type, boxes };
+    // the layout as the segmenter's own code names it (manuscript_ocr: 'panchapatha')
+    return { layout: ME.RecogPage.layoutOf(type), boxes };
   };
 
   const jpegOf = (px) => new Promise((resolve) => {

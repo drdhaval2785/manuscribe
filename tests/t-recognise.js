@@ -7,7 +7,8 @@
 // (approved, version 1; a draft refused; the question asked, the answer kept in the project), the package of corrected
 // lines (their images cut again, their corrected text, the consent record), sealed to a key of the test's own served as
 // the site's contribute.json and opened here by OpenSSL, saved, with the inbox's issue form opened filled in, and the
-// withdrawal with its request. MANUSCRIBE_SAVE_CONTRIBUTION=<folder> keeps the sealed package and the test's key there
+// withdrawal with its request; on panchapatha.pdf, a pañcapāṭha side read, its blocks and line counts from the rows
+// found, and the same side for the segmenter once its blocks are drawn. MANUSCRIBE_SAVE_CONTRIBUTION=<folder> keeps the sealed package and the test's key there
 // (for manuscribe-contributions/tools/inbox.py check and msocr.contributions to open).
 // Site: MANUSCRIBE_RECOG_SITE, or ../../lexicon_manuscripts/manuscribe-models; fixtures as in t-recog-conformance.js.
 // Skipped where they are absent (the models are not in this repository; the fixtures hold manuscript pages).
@@ -663,6 +664,45 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       T.check('a linear leaf in a project made tripāṭha has linear offered, and Keep keeps tripāṭha; the Manuscript tab says what was found and offered, with a button to look again',
         /looks linear/.test(offer2 || '') && kept.layout === 'tripatha' && kept.survey && kept.survey.answer === 'kept' && kept.survey.suggested === 'linear' && /declined/.test(kept.note || '') && kept.button, { offer2, kept });
       await page.evaluate(() => { ME.RecogView.SURVEY.min = 6; });
+    }
+
+    // ---- a pañcapāṭha side read: its blocks and line counts from the rows found, as on a linear or tripāṭha side; and,
+    // its blocks then drawn and every count given, the side for the segmenter, named as the segmenter's code names it
+    const panPdf = path.join(ROOT, 'panchapatha.pdf');
+    if (!fs.existsSync(panPdf)) T.skip('a pañcapāṭha side read', 'panchapatha.pdf is not in the repository folder');
+    else {
+      await page.evaluate(async (b64) => {
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const blob = new Blob([bytes], { type: 'application/pdf' });
+        const p = ME.Model.newProject({ meta: { title: 'Pañcapāṭha', siglum: 'P' }, layoutType: 'pancapatha', lines: { main: 8, top: 5, bottom: 5, left: 20, right: 20 }, folios: {}, pdf: { name: 'panchapatha.pdf', bytes: bytes.length } });
+        const info = await ME.PdfView.load(blob);
+        p.pdf.pages = info.pages; p.pdf.size = { width: info.width, height: info.height };
+        await ME.Store.putProject(p); await ME.Store.putPdf(p.id, blob); await ME.App.open(p.id);
+        ME.RecogView._notNow = p.id;                                   // the training question: not here
+      }, fs.readFileSync(panPdf).toString('base64'));
+      for (let k = 0; k < 40 && !(await page.evaluate(() => !!document.querySelector('.pdf-stage canvas'))); k++) await sleep(200);
+      const pan = await page.evaluate(async () => {
+        const p = ME.App.project, e = ME.App.entries.find((x) => x.pdfPage);
+        const tot = await ME.RecogView.run(p, [e], { space: false });
+        const pg = p.pages[e.label] || {};
+        const read = Object.keys(pg.proposed || {}).filter((b) => Object.keys(pg.proposed[b]).length).sort();
+        const out = { placed: tot.placed, read, layout: ME.Model.pageLayout(p, e.label), linesFrom: Object.assign({}, pg.linesFrom), lines: Object.assign({}, pg.lines),
+          from: pg.regions && pg.regions.from, found: Object.keys((pg.regions && pg.regions.boxes) || {}).sort(), level: ME.Model.levelOf(p, e.label) };
+        // the blocks drawn on this side, every block filled to the count its editor gave it
+        const L = ME.Model.defaultLeaf(e), boxes = {};
+        ME.Model.LAYOUTS.pancapatha.boxes.forEach((b, k) => { boxes[b] = [L[0] + 0.01 * k, L[1] + 0.01 * k, 0.2 * L[2], 0.2 * L[3]]; });
+        pg.regions = { leaf: L, boxes, drawnOn: e.label };
+        delete pg.linesFrom;
+        pg.lines = {};
+        for (const b of ME.Model.LAYOUTS.pancapatha.boxes) { pg.lines[b] = 2; pg.boxes[b] = ['पङ्क्तिः', 'पङ्क्तिः']; }
+        out.side = ME.RecogView.sideForSegmenter(p, e);
+        return out;
+      });
+      T.check('a pañcapāṭha side read gives each block in which rows were found as many lines as rows, kept as recognition\'s, and its blocks from the rows found (' + pan.read.join(', ') + '); the side is marked OCR',
+        pan.layout === 'pancapatha' && pan.placed > 0 && pan.read.length > 0 && pan.read.every((b) => pan.linesFrom[b] > 0 && pan.linesFrom[b] === pan.lines[b])
+          && pan.from === 'recognition' && pan.read.every((b) => pan.found.includes(b)) && pan.level === 'ocr', pan);
+      T.check('a pañcapāṭha side with its five blocks drawn on it, each holding the lines it was given, is one the segmenter learns from, its layout named as manuscript_ocr names it (panchapatha)',
+        !pan.side.why && pan.side.layout === 'panchapatha' && Object.keys(pan.side.boxes).length === 5, pan.side);
     }
 
     T.check('no errors in the page', !page.errors.length, page.errors);
