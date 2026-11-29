@@ -578,10 +578,20 @@ To open it, use Import edition package on Manuscribe's start screen.
     const listId = 'ed-groups';
     const rows = list.map(({ w, p }) => {
       const sig = U.el('input', { type: 'text', value: w.siglum, 'aria-label': 'Siglum', onchange: async () => {
-        const v = sig.value.trim();
-        if (!v || ed.witnesses.some((x) => x !== w && x.siglum === v)) { U.toast('Each witness needs its own siglum', 'warn'); sig.value = w.siglum; return; }
-        for (const units of Object.values(ed.coverage || {})) for (const cells of Object.values(units)) if (cells[w.siglum]) { cells[v] = cells[w.siglum]; delete cells[w.siglum]; }
-        if (ed.trust) ed.trust = ed.trust.map((x) => (x === w.siglum ? v : x));
+        const v = sig.value.trim(), was = w.siglum;
+        if (v === was) return;
+        if (!v || ed.witnesses.some((x) => x !== w && x.siglum === v)) { U.toast('Each witness needs its own siglum', 'warn'); sig.value = was; return; }
+        // a witness's rows in a table are its siglum, or the siglum with ac and pc (before and after correction)
+        const rows = (s) => [s, s + 'ac', s + 'pc'];
+        const clash = ed.witnesses.find((x) => x !== w && rows(x.siglum).some((l) => rows(v).includes(l)));
+        if (clash) { U.toast(v + ' cannot be told from ' + clash.siglum + ' with ac or pc after it, which name a witness’s text before and after correction', 'warn'); sig.value = was; return; }
+        for (const units of Object.values(ed.coverage || {})) for (const cells of Object.values(units)) if (cells[was]) { cells[v] = cells[was]; delete cells[was]; }
+        if (ed.trust) ed.trust = ed.trust.map((x) => (x === was ? v : x));
+        // the witnesses left out of the stemmatic analyses
+        const exclude = (s) => { if (s && Array.isArray(s.exclude)) s.exclude = s.exclude.map((x) => (x === was ? v : x)); };
+        if (ed.stemma) { exclude(ed.stemma.settings); for (const a of ed.stemma.analyses || []) exclude(a.settings); }
+        // and its rows in every table, with what was corrected and decided on them
+        await ME.Collate.renameWitness(ed, was, v);
         w.siglum = v;
         await saveEdition(ed);
         redraw();

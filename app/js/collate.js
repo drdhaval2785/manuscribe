@@ -927,6 +927,64 @@
   };
   Collate.forget = (edId) => known.delete(edId);
 
+  /* ---------- a witness renamed ---------- */
+
+  /* A witness's siglum changed from `from` to `to` in a saved table: its rows (the siglum, or the siglum with ac and pc
+     where it has corrections) and everything that names them, so that what the editor corrected and decided stays
+     with the witness: the cells marked, the transpositions, the readings chosen, the decisions and what each witness
+     read when they were made, the log of corrections (and the snapshot it is replayed from), the base of an alignment
+     against a base text. The guide tree, kept only as it was given, is left as it is. -> true if anything changed */
+  Collate.renameInTable = function (table, from, to) {
+    const map = (l) => (l === from ? to : l === from + 'ac' ? to + 'ac' : l === from + 'pc' ? to + 'pc' : l);
+    let changed = false;
+    const label = (l) => { const m = map(l); if (m !== l) changed = true; return m; };
+    const keys = (o) => (o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [label(k), v])) : o);
+    const decision = (d) => Object.assign(d, d.label !== undefined ? { label: label(d.label) } : null, d.quote ? { quote: keys(d.quote) } : null);
+    const op = (o) => Object.assign(o, o.label !== undefined ? { label: label(o.label) } : null, Array.isArray(o.labels) ? { labels: o.labels.map(label) } : null, o.quote ? { quote: keys(o.quote) } : null);
+    // what corrections change (CollateEdit's DERIVED), wherever it is kept: the table itself, and its snapshot
+    const derived = (t) => {
+      if (t.cells) t.cells = keys(t.cells);
+      for (const l of t.links || []) l.label = label(l.label);
+      if (t.picks) for (const k of Object.keys(t.picks)) t.picks[k] = label(t.picks[k]);
+      for (const d of t.decisions || []) decision(d);
+    };
+    if (table.states) {
+      table.states = keys(table.states);
+      for (const st of Object.values(table.states)) if (st.siglum === from) { st.siglum = to; changed = true; }
+    }
+    if (table.order) table.order = table.order.map(label);
+    if (table.empty) table.empty = table.empty.map(label);
+    if (table.inputs) table.inputs = keys(table.inputs);
+    for (const a of table.absent || []) if (a.siglum === from) { a.siglum = to; changed = true; }
+    derived(table);
+    if (table.base) { derived(table.base); if (table.base.cols) table.base.cols = keys(table.base.cols); }
+    for (const o of table.ops || []) op(o);
+    for (const o of table.redo || []) op(o);
+    const al = table.params && table.params.aligner;
+    if (al && al.base !== undefined) al.base = label(al.base);
+    return changed;
+  };
+
+  /* The same for every saved table of the edition, and the edition's own choice of a base text (for the work and for
+     single blocks). Coverage and the order of trust are the edition's to rename (Edition). A table that was up to date
+     stays up to date: what it says it was made with is renamed with it. */
+  Collate.renameWitness = async function (ed, from, to) {
+    if (from === to) return;
+    const c = ed.collate;
+    if (c) {
+      if (c.base === from) c.base = to;
+      for (const b of Object.values(c.blocks || {})) if (b && b.base === from) b.base = to;
+    }
+    for (const rec of await Store.listCollations(ed.id)) {
+      const before = rec.table.params ? stableJson(rec.table.params) : null;
+      let changed = Collate.renameInTable(rec.table, from, to);
+      if (rec.seen && Object.prototype.hasOwnProperty.call(rec.seen, from)) { rec.seen[to] = rec.seen[from]; delete rec.seen[from]; changed = true; }
+      if (!changed) continue;
+      if (before !== null && rec.paramsKey === before) rec.paramsKey = stableJson(rec.table.params);
+      await save(ed.id, rec);
+    }
+  };
+
   /* ---------- measuring an alignment against one checked by hand ---------- */
 
   /* gold: {rows: {label: [cell text, ...]}}, as the check pages save it; the rows of a label must spell the
