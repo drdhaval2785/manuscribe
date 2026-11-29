@@ -81,7 +81,7 @@ That is all. To give Manuscribe an icon and a window of its own, and have it ope
 internet, install it:
 
 - **Chrome, Edge:** click **Install Manuscribe** on its start screen.
-- **Safari on a Mac:** with Manuscribe open, choose **File → Add to Dock…**, then **Add**. Nothing
+- **Safari on a Mac** (Safari 17, on macOS 14 Sonoma or later): with Manuscribe open, choose **File → Add to Dock…**, then **Add**. Nothing
   changes in Safari; Manuscribe is now in the Dock. Open it from there from then on.
 - **iPad, iPhone:** in Safari, **Share → Add to Home Screen**, and open it from its icon.
 
@@ -96,10 +96,26 @@ unzip it, and double-click **`Manuscribe.html`**. It needs the internet once, fo
 your script, and tells you when a newer version is out. (Developers can also clone the
 repository and open `Manuscribe.html` the same way.)
 
-Manuscribe is tested in **Chrome** (and so Edge, which shares its engine), **Firefox** and
-**Safari**'s engine, on Windows, macOS and Linux: the same tests in all three. Use a recent
-version (Firefox 125 or later, Safari 17 or later); an older browser is told what it lacks.
-Chrome and Edge can also keep backups in a folder by themselves.
+Manuscribe is tested in **Chrome** and **Edge**, **Firefox** and **Safari**'s engine: Chrome, Edge and Firefox on
+Windows, macOS and Linux, Safari's engine on macOS, the same tests in all. These are the oldest versions it works in;
+an older browser is told what it lacks.
+
+| Browser | Oldest version | What sets it |
+|---|---|---|
+| Chrome, Edge, and browsers built on Chromium (Opera, Brave, Vivaldi, Samsung Internet…) | 105 (Chromium 105) | CSS `:has()`, for the layout of the screens; ZIP compression (deflate-raw) from 103 |
+| Firefox (on a computer or on Android) | 125 | word division (`Intl.Segmenter`) |
+| Safari on a Mac | 16.4 (macOS 11 Big Sur or later) | regular expressions that look behind, ZIP compression (deflate-raw) |
+| Any browser on an iPhone or iPad (all use Safari's engine) | iOS / iPadOS 16.4 | as Safari |
+
+A few things come later, and are simply left out before:
+
+- **The letters recognition was unsure of**, marked in the lines it proposes: Chrome and Edge 105, Firefox 140, Safari
+  17.2 (the CSS Custom Highlight API). Without it the lines are proposed all the same, unmarked.
+- **Recognition on the graphics card** (WebGPU: 1–3 s a side, against 5–10 s): Chrome and Edge 113, Firefox 141 on
+  Windows, Safari 26. Elsewhere the models run in WebAssembly.
+- **Installing it as an app:** Chrome and Edge; Safari 17 on macOS 14 Sonoma (File → Add to Dock); on an iPhone or iPad,
+  Add to Home Screen. In Firefox Manuscribe offers no installing: it is used in a tab.
+- **Backups kept in a folder by themselves:** Chrome and Edge only.
 
 > Use the same browser each time. Each browser keeps its own storage, so a project saved in Chrome
 > is not visible in Firefox. Clearing the browser's site data deletes your projects, so keep backup

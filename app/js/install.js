@@ -110,7 +110,10 @@
   const NEEDS = [
     ['storage for your work (IndexedDB)', () => !!window.indexedDB],
     ['word division (Intl.Segmenter: Chrome 87, Safari 14.1, Firefox 125)', () => !!(window.Intl && Intl.Segmenter)],
-    ['compression, for backups and packages (CompressionStream: Chrome 80, Safari 16.4, Firefox 113)', () => typeof window.CompressionStream === 'function' && typeof window.DecompressionStream === 'function'],
+    // the ZIP format's own compression, "deflate-raw", which came later than the streams themselves (Chrome 80)
+    ['compression, for backups and packages (CompressionStream with deflate-raw: Chrome 103, Safari 16.4, Firefox 113)', () => { new CompressionStream('deflate-raw'); new DecompressionStream('deflate-raw'); return true; }],
+    // compiled as normalize.js and recogspace.js load: without it, editions, printing and word spaces fail
+    ['regular expressions that look behind (Chrome 62, Safari 16.4, Firefox 78)', () => { new RegExp('(?<=a)b'); return true; }],
     ['the layout of its screens (CSS :has(): Chrome 105, Safari 15.4, Firefox 121)', () => !!(window.CSS && CSS.supports && CSS.supports('selector(:has(a))'))],
     ['setting text for PDFs (WebAssembly)', () => typeof window.WebAssembly === 'object'],
   ];

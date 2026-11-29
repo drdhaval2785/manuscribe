@@ -141,9 +141,15 @@ const { launch, sleep, checks, ROOT, WORK, CHROME, CHROME_ARGS, serve, stop, OTH
     const bar = document.getElementById('browser-bar');
     const text = bar ? bar.textContent : '';
     if (bar) bar.remove();
-    return { none, lack, text };
+    // compression streams without the ZIP format's own deflate-raw, as Chrome 80 to 102 had them
+    const CS = window.CompressionStream;
+    window.CompressionStream = function (format) { if (format === 'deflate-raw') throw new TypeError('Unsupported compression format'); return new CS(format); };
+    const noRaw = ME.Install.missing();
+    window.CompressionStream = CS;
+    return { none, lack, text, noRaw };
   });
   T.check('a browser too old for Manuscribe is told what it lacks, and to update it; this one lacks nothing', old.none && old.lack.length === 1 && /Intl\.Segmenter/.test(old.lack[0]) && /too old for Manuscribe/.test(old.text) && /update it/.test(old.text), old);
+  T.check('compression streams without deflate-raw, the ZIP format\'s own (Chrome 80 to 102), are named as lacking', old.noRaw.length === 1 && /deflate-raw/.test(old.noRaw[0]), old.noRaw);
   fp.errors = fp.errors.filter((e) => !/Failed to load resource/.test(e));
   T.done(fp);
   await b2.close();
