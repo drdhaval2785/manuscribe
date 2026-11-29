@@ -735,6 +735,13 @@ table.sources td .help { font-size: 11px; }
 .ed-step.on { border-color: var(--accent, #8c2a17); box-shadow: 0 0 0 1px var(--accent, #8c2a17) inset; }
 .ed-step.on .ed-step-n { background: var(--accent, #8c2a17); color: #fff; }
 .ed-step-c { font-weight: 400; color: var(--muted); margin-left: 2px; font-size: 12px; }
+/* a step behind the one open: greyed, and still a way back */
+.ed-step.done { color: var(--muted); background: #f3eee6; border-color: var(--line); }
+.ed-step.done .ed-step-n { background: #cdbfa8; color: #fff; }
+.ed-step.done:hover { color: var(--ink); }
+/* the way on, at the foot of a step */
+.ed-next { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ed-next .help { flex: 1 1 280px; margin: 0; }
 .ed-status { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #f7f3ea; border: 1px solid var(--line); border-radius: 8px; margin: 4px 0 12px; font-size: 14px; }
 .ed-stepbody { margin-top: 6px; }
 .st-actions { margin-top: 16px; }

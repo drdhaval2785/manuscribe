@@ -559,7 +559,9 @@ transcription that you can open and type in, and the edition adds what holds the
 **The edition goes in three steps,** shown across the top of its screen, each with a count: **1 Witnesses**,
 **2 Collate** and **3 Publish**. Each step shows only its own work. The line under the steps says where the edition
 stands, and its button does the next thing: add witnesses, collate, open the first block with a place to decide,
-publish.
+publish. Each step ends with the way on: **Next: 2 Collate ›** once there are witnesses with citation IDs (what is
+still to look at in the IDs is said, and going on accepts it), **Next: 3 Publish ›** once every block is collated. The
+steps behind are greyed, with a ✓, and can be opened again at any time.
 Above the steps: **‹ Start**, the title, **Export…** (every output, see [Publishing](#publishing)),
 **Share…** (at the Full level: compare and merge, GitHub, kept copies), **⚙** Settings and **?** help.
 

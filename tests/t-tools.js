@@ -31,8 +31,28 @@ const { launch, sleep, checks } = require('./h');
   });
   await page.evaluate(() => document.querySelector('[data-action="step-collate"]').click());
   await sleep(500);
-  const steps = await page.evaluate(() => [...document.querySelectorAll('.ed-step')].map((b) => b.textContent.replace(/\d+/g, '').replace(/\//g, '').trim()));
+  const steps = await page.evaluate(() => [...document.querySelectorAll('.ed-step')].map((b) => b.textContent.replace(/[\d✓]+/g, '').replace(/\//g, '').trim()));
   T.check('the edition has three steps: Witnesses, Collate, Publish', steps.join() === 'Witnesses,Collate,Publish', steps);
+  // each step ends with the way on; the steps behind are greyed, with a ✓, and lead back
+  const flow = await page.evaluate(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms));
+    const btn = () => document.querySelector('[data-action="next-step"]');
+    const on = () => document.querySelector('.ed-step.on').dataset.action, done = () => [...document.querySelectorAll('.ed-step.done')].map((b) => b.dataset.action).join();
+    document.querySelector('[data-action="step-witnesses"]').click(); await w(500);
+    const atW = { label: btn() && btn().textContent, enabled: !!btn() && !btn().disabled, done: done() };
+    btn().click(); await w(700);
+    const atC = { on: on(), done: done(), tick: document.querySelector('.ed-step.done .ed-step-n').textContent, label: btn() && btn().textContent, enabled: !!btn() && !btn().disabled };
+    btn().click(); await w(700);
+    const atP = { on: on(), done: done(), next: !!btn() };
+    document.querySelector('[data-action="step-witnesses"]').click(); await w(500);
+    const back = { on: on(), done: done() };
+    document.querySelector('[data-action="step-collate"]').click(); await w(500);
+    return { atW, atC, atP, back };
+  });
+  T.check('each step ends with the way on (Next: 2 Collate › under the witnesses; Next: 3 Publish › once every block is collated); the steps behind are greyed with a ✓ and lead back',
+    flow.atW.label === 'Next: 2 Collate ›' && flow.atW.enabled && flow.atW.done === '' && flow.atC.on === 'step-collate' && flow.atC.done === 'step-witnesses' && flow.atC.tick === '✓'
+      && flow.atC.label === 'Next: 3 Publish ›' && flow.atC.enabled && flow.atP.on === 'step-publish' && flow.atP.done === 'step-witnesses,step-collate' && !flow.atP.next
+      && flow.back.on === 'step-witnesses' && flow.back.done === '', flow);
   T.check('the table of blocks is ruled and centred', await page.evaluate(() => { const t = document.querySelector('.cv-units table'); const td = t && t.querySelector('tbody td:nth-child(3)'); return !!t && t.classList.contains('ed-boxed') && getComputedStyle(td).textAlign === 'center' && getComputedStyle(td).borderTopStyle === 'solid'; }));
   const cards = await page.evaluate(() => ({ actions: [...document.querySelectorAll('.cv-tools .menu-items .btn')].map((b) => b.dataset.action), drawn: document.querySelectorAll('.sv-heat, .sv-tree, .sv-net').length }));
   T.check('the Tools menu of Collate has each tool switched on, and nothing is computed yet', ['an-agreement', 'an-trees', 'an-network', 'an-copies', 'an-stemma', 'an-registers', 'an-metre', 'stemmatics', 'tools-settings'].every((a) => cards.actions.includes(a)) && !cards.actions.includes('an-indices') && cards.drawn === 0, cards);

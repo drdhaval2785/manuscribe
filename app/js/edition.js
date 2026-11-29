@@ -742,6 +742,14 @@ To open it, use Import edition package on Manuscribe's start screen.
   Edition.STEPS = [['witnesses', 'Witnesses'], ['collate', 'Collate'], ['publish', 'Publish']];
   Edition.stepOf = {};
 
+  /* The way on, at the foot of a step: a sentence and the button to the next step (disabled, with what is wanted
+     first, where the step is not done); the steps behind are greyed, and can be gone back to. */
+  function nextStep(k, sentence, ready, go) {
+    const i = Edition.STEPS.findIndex(([x]) => x === k), label = Edition.STEPS[i][1];
+    return U.el('div', { class: 'ed-next', dataset: { next: k } }, U.el('span', { class: 'help' }, sentence),
+      U.el('button', { class: 'btn primary', dataset: { action: 'next-step' }, disabled: !ready, onclick: () => go(k) }, 'Next: ' + (i + 1) + ' ' + label + ' ›'));
+  }
+
   // Where the edition stands, for the work in view.
   async function standing(ed, list, reg) {
     const summaries = await ME.Collate.summaries(ed.id);
@@ -803,16 +811,22 @@ To open it, use Import edition package on Manuscribe's start screen.
       ? 'This edition has never been saved outside this browser. Clearing the browser’s data would delete it: Export › Edition package.'
       : 'Your last package export was ' + due + ' days ago, and the work has changed since: Export › Edition package.');
     const count = { witnesses: String(st.witnesses), collate: st.blocks ? st.collated + '/' + st.blocks : '', publish: ed.issued ? ed.issued.version : '' };
-    const steps = U.el('nav', { class: 'ed-steps', 'aria-label': 'Steps of the edition' }, Edition.STEPS.map(([k, label], i) => U.el('button', { class: 'ed-step' + (k === step ? ' on' : ''), dataset: { action: 'step-' + k }, 'aria-current': k === step ? 'step' : null, onclick: () => go(k) },
-      U.el('span', { class: 'ed-step-n' }, String(i + 1)), ' ' + label, count[k] ? U.el('span', { class: 'ed-step-c' }, count[k]) : null)));
+    const at = Edition.STEPS.findIndex(([k]) => k === step);
+    const steps = U.el('nav', { class: 'ed-steps', 'aria-label': 'Steps of the edition' }, Edition.STEPS.map(([k, label], i) => U.el('button', { class: 'ed-step' + (k === step ? ' on' : i < at ? ' done' : ''), dataset: { action: 'step-' + k }, 'aria-current': k === step ? 'step' : null, onclick: () => go(k) },
+      U.el('span', { class: 'ed-step-n' }, i < at ? '✓' : String(i + 1)), ' ' + label, count[k] ? U.el('span', { class: 'ed-step-c' }, count[k]) : null)));
     const openBlock = (unit) => ME.CollateView.open(ed, list, st.work, unit, redraw);
     const a = advice(st, go, openBlock);
     const here = a.next && a.next.label === 'Publish' && step === 'publish';
     const status = U.el('div', { class: 'ed-status' }, U.el('span', null, a.sentence), a.next && !here ? U.el('button', { class: 'btn small primary', dataset: { action: 'next' }, onclick: a.next.run }, a.next.label) : null);
     let body;
-    if (step === 'witnesses') body = witnessesStep(ed, list, reg, redraw);
-    else if (step === 'collate') body = await ME.CollateView.section(ed, list, redraw);
-    else body = await ME.Steps.publish(ed, list, redraw);
+    if (step === 'witnesses') body = witnessesStep(ed, list, reg, redraw, go);
+    else if (step === 'collate') {
+      // on to publishing, once every block is collated
+      const all = st.blocks > 0 && st.collated >= st.blocks && !st.stale;
+      body = U.el('div', null, await ME.CollateView.section(ed, list, redraw),
+        nextStep('publish', !st.blocks ? 'There is nothing to collate yet.' : !all ? 'Collate every block first (' + st.collated + ' of ' + st.blocks + ' collated' + (st.stale ? ', ' + st.stale + ' to collate again' : '') + ').'
+          : 'All ' + st.blocks + ' block(s) collated' + (st.differ ? ': ' + st.decided + ' of ' + st.differ + ' places where the witnesses differ decided by you' + (st.review ? ', ' + st.review + ' waiting for review' : '') : '') + '. Go on when you are content with the text.', all, go));
+    } else body = await ME.Steps.publish(ed, list, redraw);
     // what the editor opened or closed stays so when the screen is drawn again
     const foldKey = (d) => d.dataset.fold || (d.querySelector('summary') ? d.querySelector('summary').textContent.replace(/\d+/g, '#').slice(0, 60) : null);
     for (const d of host.querySelectorAll('details')) { const k = foldKey(d); if (k) Edition.folds[k] = d.open; }
@@ -835,7 +849,7 @@ To open it, use Import edition package on Manuscribe's start screen.
   Edition.folds = {};
 
   // Step 1: the witnesses, one way to add them, and their citation IDs in one line.
-  function witnessesStep(ed, list, reg, redraw) {
+  function witnessesStep(ed, list, reg, redraw, go) {
     const problems = problemsList(reg, ed);
     const nProblems = problems && problems.tagName === 'UL' ? problems.children.length : 0;
     const manyStreams = list.some((x) => x.p && Export.streamsUsed(x.p).length > 1);
@@ -847,7 +861,11 @@ To open it, use Import edition package on Manuscribe's start screen.
       manyStreams ? U.el('details', { class: 'nv-fold', dataset: { fold: 'works' } }, U.el('summary', null, 'Works: ' + ed.works.filter((w) => list.some((x) => x.p && Export.streamsUsed(x.p).some((k) => ((x.w.streams && x.w.streams[k]) || k) === w.id))).map((w) => w.title.toLowerCase()).join(', ') + ', in each witness'), streamTable(ed, list, redraw)) : null,
       ed.witnesses.length ? U.el('details', { class: 'nv-fold', dataset: { fold: 'ids' }, open: nProblems > 0 && nProblems < 8 }, U.el('summary', null, !ids ? 'No citation IDs yet' : nProblems ? 'Citation IDs: ' + nProblems + ' thing(s) to look at' : 'Citation IDs: ' + ids + ' block(s), in every witness'),
         problems, coverageGrid(ed, reg, redraw, list)) : null,
-      ME.LayerIds.layered(ed) ? layersFold(ed, reg, redraw) : null);
+      ME.LayerIds.layered(ed) ? layersFold(ed, reg, redraw) : null,
+      // on to collating, once there are witnesses with citation IDs; what is still to look at in the IDs is said, and
+      // going on accepts it as it is
+      nextStep('collate', !ed.witnesses.length ? 'Add the witnesses first.' : !ids ? 'Mark the paragraphs and verses of the witnesses with citation IDs (xml:id) first: the witnesses are compared by them.'
+        : nProblems ? nProblems + ' thing(s) to look at in the citation IDs above. Go on when you accept them as they are.' : 'The witnesses and their citation IDs are ready.', ed.witnesses.length > 0 && ids > 0, go));
   }
 
   /* The layers of a layered edition: what each letter of the IDs stands for, its abbreviation in [ ], and the
