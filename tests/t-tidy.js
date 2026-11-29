@@ -72,6 +72,29 @@ const { launch, sleep, checks, WORK, SAMPLE } = require('./h');
   });
   T.check('tags look as described: the Tag tab’s legend in the tags’ own colours, a highlighted vowel sign without a margin that would break its akṣara, a corrected lone sign on a blank base',
     looks.hiSigns && looks.hiMargin === '0px' && looks.corr === 'a0' && looks.n > 5 && looks.del === looks.delOnLine && looks.hiLegend === 'rgb(192, 50, 31)', looks);
+  // a long transcription's HTML page: its script before the folios, each folio sized as soon as it is read, the lines of
+  // a folio measured only as it comes near, and folios far off not drawn until then
+  const big = await page.evaluate(async () => {
+    const n = 60, p = ME.Model.upgrade(ME.Model.newProject({ meta: { title: 'Long', siglum: 'G' }, layoutType: 'linear', lines: { main: 6 }, folios: { sidesPerPage: 1 } }));
+    p.pdf = { name: 'x.pdf', pages: n };
+    p.pages = {};
+    for (const e of ME.Model.entries(p)) p.pages[e.label] = { boxes: { main: ['धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः ' + e.label, 'मामकाः पाण्डवाश्चैव किमकुर्वत सञ्जय', '', '', '', ''] } };
+    const r = await ME.Export.html(p, {});
+    const h = r.html, firstLeaf = h.indexOf('<section class="leaf"'), script = h.indexOf('window.ME = {};');
+    return { html: h, folios: r.folios, scriptFirst: script > 0 && script < firstLeaf, perLeaf: (h.match(/<\/section><script>__leaf\(document\.currentScript\.previousElementSibling\)<\/script>/g) || []).length };
+  });
+  const viewerPage = await browser.newPage();
+  await viewerPage.setViewport({ width: 1100, height: 800 });
+  await viewerPage.setContent(big.html);
+  await sleep(600);
+  const shown = await viewerPage.evaluate(() => {
+    const fs = Array.from(document.querySelectorAll('.folio'));
+    return { n: fs.length, sized: fs.every((f) => f.style.getPropertyValue('--fs') !== '' || f.style.width !== ''), firstDone: !!fs[0]._done, lastDone: !!fs[fs.length - 1]._done,
+      cv: getComputedStyle(document.querySelector('.leaf')).contentVisibility || '', jump: document.getElementById('jump').options.length };
+  });
+  await viewerPage.close();
+  T.check('a long transcription’s HTML page (' + big.folios + ' folios) has its script before the folios and sizes each as soon as it is read; the lines of the first are measured, those of the last only when it comes near, and folios far off are not drawn until then',
+    big.scriptFirst && big.perLeaf === big.folios && shown.n === big.folios && shown.sized && shown.firstDone && !shown.lastDone && (shown.cv === 'auto' || shown.cv === '') && shown.jump === big.folios, { big: { folios: big.folios, scriptFirst: big.scriptFirst, perLeaf: big.perLeaf }, shown });
   // a pañcapāṭha's side columns: room at each side of their lines, on screen and in the HTML page
   const pan = await page.evaluate(async () => {
     const p = ME.Model.upgrade(ME.Model.newProject({ meta: { title: 'Pan', siglum: 'P' }, layoutType: 'pancapatha', lines: { main: 4, top: 2, bottom: 2, left: 6, right: 6 }, folios: {} }));

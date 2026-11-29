@@ -453,7 +453,15 @@
     for (const k of ['orth', 'singular', 'ac', 'heat']) $('#t-' + k).addEventListener('change', (ev) => { state[k] = ev.target.checked; draw(); });
     $('#reset').addEventListener('click', () => { state.swapped = {}; draw(); });
     $('#print').addEventListener('click', () => window.print());
-    draw();
+    /* The text is in the page already, made by readerParts with the settings the switches start with: it is made again
+       only where the browser has put other choices back into the switches (a page reloaded), not a second time over
+       the whole of a long edition as the page opens. */
+    const chosen = { view: $('#view').value, orth: $('#t-orth').checked, singular: $('#t-singular').checked, ac: $('#t-ac').checked, heat: $('#t-heat').checked };
+    const same = Object.keys(chosen).every((k) => chosen[k] === state[k]);
+    Object.assign(state, chosen);
+    document.body.classList.toggle('show-app', $('#t-app').checked);
+    document.body.classList.toggle('mark', $('#t-mark').checked);
+    if (!same) draw();
   }
 
   const READER_CSS = `

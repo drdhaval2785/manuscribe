@@ -152,6 +152,19 @@ const { launch, sleep, checks, WORK, exportVia } = require('./h');
   T.check('the reader page on a phone: its two blocks of text, the notes kept for pointing and clicking, no error, nothing past the right edge', withJs.blocks === 2 && withJs.text === 2 && withJs.app === false && withJs.items > 0 && !withJs.errors.length && withJs.docW <= 390, withJs);
   T.check('with no script running (a phone’s file preview): the text is there all the same, the notes under it, the dead controls not shown', without.blocks === 2 && without.text === 2 && without.app === true && without.items > 0 && without.controls === 'none', without);
   T.check('an edition of one witness: its text in the reader, with and without a script, no error', aloneJs.blocks === 2 && aloneJs.text === 2 && !aloneJs.errors.length && aloneNo.blocks === 2 && aloneNo.text === 2, { aloneJs, aloneNo });
+  // the reader opens on the text the file holds, not drawn a second time (a long edition opens at once); a switch
+  // that changes the text draws it again
+  const redraw = await (async () => {
+    const watch = '<script>window.__muts = 0; new MutationObserver((m) => { window.__muts += m.length; }).observe(document.getElementById(\'text\'), { childList: true });</' + 'script>';
+    const p2 = await browser.newPage();
+    await p2.setContent(three.replace('</main>\n', '</main>\n' + watch + '\n'), { waitUntil: 'load' });
+    await sleep(300);
+    const atLoad = await p2.evaluate(() => window.__muts);
+    const afterSwitch = await p2.evaluate(async () => { const c = document.getElementById('t-orth'); c.checked = !c.checked; c.dispatchEvent(new Event('change')); await new Promise((r) => setTimeout(r, 100)); return window.__muts; });
+    await p2.close();
+    return { atLoad, afterSwitch, watched: three.includes('</main>\n') };
+  })();
+  T.check('the reader opens on the text the file holds, not drawn a second time; a switch that changes the text draws it again', redraw.watched && redraw.atLoad === 0 && redraw.afterSwitch > 0, redraw);
 
   // on screen: one Export… where there were many buttons
   await page.evaluate(async () => { await ME.Edition.show(window.ed.id); });

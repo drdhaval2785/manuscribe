@@ -802,7 +802,8 @@ head, no indices, and no versions at the foot of the pages. The file is named `â
 - **Reader, one HTML file:** the edited text, the conspectus siglorum and the editorial principles, in one file that
   opens from disk and needs no network (the text and its notes are written into the file, so a viewer that runs no
   script, such as a phone's file preview, shows them too, the notes under the text). It opens on the critical text alone, to be read, the words with variant
-  readings underlined with dots: **point at one** and what
+  readings underlined with dots (the text is in the file as it opens, not drawn a second time, so a long edition opens
+  at once): **point at one** and what
   the witnesses read there appears beside it; **click it** and its notes, with the other notes of that passage, stay
   open in a panel at the side (at the foot on a narrow screen), where a click on a reading puts it into the text; Esc
   closes it. **Read** shows the text of any one witness instead. Switches put the whole apparatus under the text, as
@@ -1117,7 +1118,8 @@ can have an unmatched `<p>` or `</p>`.
 where the text has Devanagari, its font (Tiro), which comes to about 1 MB; other scripts are shown in the reader's own
 fonts. The transcribed folios stand one below the other, looking as
 they do in the typing area, with a list for jumping to a folio. Anyone can read it without Manuscribe and
-without internet access. It cannot be edited, and it leaves out folios without text.
+without internet access. It cannot be edited, and it leaves out folios without text. A long manuscript's page opens at
+once: each folio is laid out as soon as it has been read, and folios far down the page are drawn as they come near.
 
 ## Text proposed by recognition or AI
 

@@ -44,7 +44,8 @@ body { margin: 0; color: var(--ink); font: 14px/1.45 var(--ui); }
 .view-title { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .view-bar select { margin-left: auto; flex: none; font: 600 13px var(--ui); padding: 3px 6px; border-radius: 7px; }
 main { padding: 20px 24px 60vh; overflow-x: auto; } /* the last folio can come up to the top too */
-.leaf { padding-bottom: 34px; scroll-margin-top: 54px; }
+/* a folio far off the screen is not drawn until it comes near (a long page opens at once) */
+.leaf { padding-bottom: 34px; scroll-margin-top: 54px; content-visibility: auto; contain-intrinsic-size: auto 900px; }
 .leaf h2 { margin: 0 auto 8px; font: 650 13px var(--ui); color: var(--muted); }
 .leaf h2 .proof { margin-left: 8px; padding: 1px 7px; border-radius: 9px; font-size: 11px; font-weight: 600; background: #e3ecdc; color: #2e5a2a; }
 .leaf h2 .proof.src { background: #eee5d6; color: #6b5a3e; }
@@ -56,9 +57,13 @@ main { padding: 20px 24px 60vh; overflow-x: auto; } /* the last folio can come u
 `;
 
   // runs in the exported page
+  /* The page's own script. It comes before the folios, and each folio is sized as soon as the browser has read it
+     (__leaf, called by a line of script after each), so that a long page shows its first folios while the rest is
+     still coming; the lines of a folio are measured only as it comes near the screen. __ready, after the last, wires
+     the folio list, a new size of the window and the font's arrival. */
   function viewer() {
     const F = ME.FolioLayout;
-    const folios = Array.from(document.querySelectorAll('.folio'));
+    const folios = [];
     const geom = (f) => f._g || (f._g = JSON.parse(f.dataset.g));
     function finish(f) {
       if (f._done) return;
@@ -73,28 +78,34 @@ main { padding: 20px 24px 60vh; overflow-x: auto; } /* the last folio can come u
     }
     // measuring every line of a long manuscript takes time: each folio is measured as it comes near
     const near = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) finish(e.target); }, { rootMargin: '150% 0px' });
-    function layout() {
-      const w = Math.max(320, document.querySelector('main').clientWidth - 48);
-      for (const f of folios) {
-        near.unobserve(f);
-        f._done = false;
-        F.size(f, geom(f), w, geom(f).scale);
-        const foot = f.querySelector('.margin-foot');
-        f.style.marginBottom = foot.hidden ? '' : foot.offsetHeight + 14 + 'px';
-        const h = f.parentNode.querySelector('h2');
-        h.style.width = w + 'px';
-        near.observe(f);
-      }
+    const width = () => Math.max(320, document.querySelector('main').clientWidth - 48);
+    function size(f, w) {
+      near.unobserve(f);
+      f._done = false;
+      F.size(f, geom(f), w, geom(f).scale);
+      const foot = f.querySelector('.margin-foot');
+      f.style.marginBottom = foot.hidden ? '' : foot.offsetHeight + 14 + 'px';
+      const h = f.parentNode.querySelector('h2');
+      h.style.width = w + 'px';
+      near.observe(f);
     }
-    let t = 0;
-    window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(layout, 150); });
-    layout();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
-    // the folio list follows the reading
-    const pick = document.getElementById('jump');
-    pick.addEventListener('change', () => document.getElementById(pick.value).scrollIntoView());
-    const here = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) pick.value = e.target.id; }, { rootMargin: '-50% 0px -50% 0px' });
-    document.querySelectorAll('.leaf').forEach((x) => here.observe(x));
+    function layout() { const w = width(); for (const f of folios) size(f, w); }
+    window.__leaf = function (leaf) {
+      const f = leaf && leaf.querySelector('.folio');
+      if (!f) return;
+      folios.push(f);
+      size(f, width());
+    };
+    window.__ready = function () {
+      let t = 0;
+      window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(layout, 150); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+      // the folio list follows the reading
+      const pick = document.getElementById('jump');
+      pick.addEventListener('change', () => document.getElementById(pick.value).scrollIntoView());
+      const here = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) pick.value = e.target.id; }, { rootMargin: '-50% 0px -50% 0px' });
+      document.querySelectorAll('.leaf').forEach((x) => here.observe(x));
+    };
   }
 
   // what is read as code in a <script> must not close it
@@ -134,9 +145,11 @@ main { padding: 20px 24px 60vh; overflow-x: auto; } /* the last folio can come u
       + '<style>' + ME.FOLIO_CSS + VIEW_CSS + '</style>\n</head>\n<body>\n'
       + '<header class="view-bar"><span class="view-title">' + U.escHtml(title + (m.author ? ' — ' + m.author : '')) + '</span>'
       + '<select id="jump" title="Go to a folio side">' + options + '</select></header>\n'
-      + '<main>\n' + legend + leaves.join('\n') + '\n</main>\n'
+      // the script first, then each folio with a line that sizes it as soon as it is read
+      + '<main>\n<script>\nwindow.ME = {};\n(' + inScript(ME.folioLayoutSource.toString()) + ')(window.ME);\n(' + inScript(viewer.toString()) + ')();\n</' + 'script>\n'
+      + legend + leaves.map((l) => l + '<script>__leaf(document.currentScript.previousElementSibling)</' + 'script>').join('\n') + '\n<script>__ready()</' + 'script>\n</main>\n'
       + '<footer class="made">' + U.escHtml((m.title || 'Transcription') + (m.siglum ? ' (' + m.siglum + ')' : '') + ' · exported ' + new Date().toISOString().slice(0, 10) + ' · Made with Manuscribe ' + ME.VERSION) + '</footer>\n'
-      + '<script>\nwindow.ME = {};\n(' + inScript(ME.folioLayoutSource.toString()) + ')(window.ME);\n(' + inScript(viewer.toString()) + ')();\n</' + 'script>\n</body>\n</html>\n';
+      + '</body>\n</html>\n';
     // font: false only where the page needed Tiro and could not have it
     return { html, folios: entries.length, font: !needs || !!font };
   };
