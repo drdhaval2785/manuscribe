@@ -1166,7 +1166,7 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   [manuscribe-contributions](https://github.com/drdhaval2785/manuscribe-contributions) repository on GitHub with its
   form filled in, and you attach the file there (a GitHub account is needed). The issue is public: it shows the
   manuscript's name you gave, the number of lines and your GitHub account, not the lines. A bot answers on it once
-  the package is registered. Lines beyond 20 MB go in several files. With the consent of the present wording (3),
+  the package is registered. Lines beyond 20 MB go in several files. With the consent of the present wording (4),
   the file also holds the image of each folio side whose blocks you have drawn on that side itself (Calibrate; not a
   calibration drawn on another side and applied to all, which only roughly fits the others) and whose every block
   holds as many lines of text as you gave it, with the blocks and their counts: those teach the segmenter, which finds

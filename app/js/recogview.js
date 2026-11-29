@@ -21,8 +21,9 @@
                          form of the inbox it names opened on GitHub, filled in, for the user to attach them to: nothing
                          leaves this browser but as a file the user sends. Every package names the manuscript's language
                          and script (scriptOf), so that no model of one learns from another's.
-   CONSENT               the consent text, approved by the maintainer: version 2 (24 November 2026) gives lines and
-                         whole folio sides, version 1 gave lines only; a new wording gets a new version and is a draft
+   CONSENT               the consent text, approved by the maintainer: version 4 (29 November 2026) gives lines and
+                         whole folio sides, and says that the language model learns from the texts (version 1 gave
+                         lines only; 2 added sides; 3 named CC BY-NC-SA); a new wording gets a new version and is a draft
                          (approved: false) until it is approved: nothing is then asked and nothing can be contributed
 
    A proposed line read here keeps where it was cut from (pg.proposed[box][i].cut: its baseline and outline in the
@@ -58,26 +59,27 @@
   /* ---------- the consent text ---------- */
 
   RV.CONSENT = {
-    version: '3',
-    date: '2026-11-27',
+    version: '4',
+    date: '2026-11-29',
     // approved by the maintainer; the inbox takes packages given on the wordings its approved.json lists. Wording 1
     // (24 November 2026) gave lines only; wording 2 gives folio sides as well, and names the language and script;
-    // wording 3 (27 November 2026) names the models' new licence, CC BY-NC-SA 4.0 (1 and 2 named CC BY-SA 4.0, and are
-    // no longer taken: no package was given on them)
+    // wording 3 (27 November 2026) names the models' new licence, CC BY-NC-SA 4.0 (1 and 2 named CC BY-SA 4.0);
+    // wording 4 (29 November 2026) says that the language model learns from the corrected texts too, and what of them
+    // its published counts keep. 1, 2 and 3 are no longer taken: no package was given on them
     approved: true,
     title: 'Corrected lines and folio sides for training the recognition models',
     paragraphs: [
       'Manuscribe reads manuscript pages with recognition models that run in this browser. The models read better when they learn from pages that people have read and corrected. You may choose to give the corrected lines and folio sides of this manuscript for that.',
       'What is given: for each line that Manuscribe read and you accepted after correcting it, the image of that line as Manuscribe cut it from the scan, its text as you corrected it, the text the model first proposed, the folio side and block it belongs to, and which model read it. And for each folio side whose blocks you have drawn on that side itself (Calibrate, not a calibration applied to the whole manuscript) and whose every block holds as many lines of text as you gave it, the image of that whole side as Manuscribe draws it from the scan, the blocks you drew and the number of lines in each. With them, the language and script of the manuscript, as you state them below. Not the PDF itself, not your notes or markup, not other manuscripts.',
       'How it is given: never automatically. “Contribute corrected lines” makes a file (a zip) and seals the lines and the images in it, so that only the maintainer of the models can open them. You send it yourself, by attaching it to a new issue in the GitHub repository drdhaval2785/manuscribe-contributions, which Manuscribe opens for you (a GitHub account is needed). That issue is public: it shows the name you give this manuscript below, its language and script, the number of lines and folio sides, the date and wording of this consent, and your GitHub account, but not the lines or the images. They are kept by the maintainer of the models, who can be written to at drdhaval2785@gmail.com.',
-      'How it is used: only to train the line segmenter (which finds the lines on a page) and the line recogniser (which reads them), and only those for the manuscript’s own language and script: the lines and pages of one language or script are never mixed into the training of another’s. The models trained on them are published under CC BY-NC-SA 4.0 (free to share and adapt for non-commercial use, with attribution, under the same terms), and each model’s card names the manuscripts it learned from, this one included, by the name you give below. The images and their texts are not republished.',
+      'How it is used: only to train the recognition models of the manuscript’s own language and script: the line segmenter (which finds the lines on a page), the line recogniser (which reads them) and the language model (which learns from the corrected texts how the language runs, letter by letter, and so helps the recogniser choose between two letters). The lines and pages of one language or script are never mixed into the training of another’s. The models trained on them are published under CC BY-NC-SA 4.0 (free to share and adapt for non-commercial use, with attribution, under the same terms), and each model’s card names the manuscripts it learned from, this one included, by the name you give below. The images are not republished, nor the texts as they stand; but the language model, published with the other models, keeps counts of the short runs of letters (six at most) in the texts it learned from, from which phrases of a text could be pieced together.',
       'Your rights: give them only if you have the right to share these images, of lines and of whole folio sides, for this purpose. Many libraries restrict the reuse of their scans.',
       'Withdrawing: you can withdraw at any time in the Manuscript tab; nothing more is contributed after that. For lines and sides already sent, Manuscribe opens a withdrawal request in the same repository (without a GitHub account, write to drdhaval2785@gmail.com): they are then deleted from the store of contributions and left out of every model trained after the withdrawal. Models already trained on them while the consent was given remain, and are not withdrawn.',
     ],
     question: 'May the corrected lines and folio sides of this manuscript be used to train the recognition models?',
     rights: 'I have the right to share these images (of lines and of whole folio sides) for this purpose.',
     // the wordings that give folio sides, not lines only
-    sides: ['2', '3'],
+    sides: ['2', '3', '4'],
   };
   // the language and script tags (BCP 47: language-Script) offered for a manuscript, as in the Manuscript tab
   RV.SCRIPTS = ['sa-Deva', 'sa-Shrd', 'sa-Newa', 'sa-Beng', 'sa-Gujr', 'sa-Mlym', 'sa-Telu', 'sa-Knda', 'sa-Taml', 'sa-Gran', 'sa-Orya', 'sa-Sidd', 'pra-Deva', 'pi-Sinh', 'hi-Deva', 'mr-Deva', 'ne-Deva', 'gu-Gujr', 'bn-Beng', 'ta-Taml', 'te-Telu', 'kn-Knda', 'ml-Mlym', 'or-Orya', 'pa-Guru', 'bo-Tibt'];
@@ -984,11 +986,14 @@
           + (RV.givesSides(r) ? ', and ' + App().entries.filter((e) => !e.orphan && e.pdfPage && !RV.sideForSegmenter(p, e).why).length + ' folio side(s) whose drawn blocks each hold as many lines of text as you gave them.' : '. That wording gives lines only: to give whole folio sides as well, answer again.')
         : r.answer === 'withdrawn' ? 'Consent withdrawn on ' + r.withdrawn.slice(0, 10) + ': nothing more is contributed.'
           : 'You said no on ' + r.date.slice(0, 10) + ': nothing is contributed.'));
+    // a yes given on an earlier wording than the present one: the models' site takes the present one only
+    const older = !!r && r.answer === 'yes' && r.wording !== RV.CONSENT.version;
+    if (older) out.push(U.el('p', { class: 'help', 'data-recog': 'consent-older' }, 'The consent text has changed since (now wording ' + RV.CONSENT.version + '): read it and answer again to go on contributing.'));
     const sent = ((p.consent && p.consent.history) || []).filter((h) => h.what === 'contributed');
     if (sent.length) out.push(U.el('p', { class: 'help' }, 'Contributions made: ' + sent.map((h) => h.date.slice(0, 10) + ' (' + h.lines + ' lines' + (h.sides ? ', ' + h.sides + ' sides' : '') + (h.ids ? ': ' + h.ids.join(', ') : '') + ')').join('; ') + '.'));
     const last = sent.filter((h) => h.issue).pop();
     out.push(U.el('div', { class: 'btn-row' },
-      !r || r.answer !== 'yes' || !RV.givesSides(r) ? U.el('button', { class: 'btn small', 'data-action': 'answer-consent', onclick: async () => { RV._notNow = null; await RV.askConsent(p); rerenderMs(); } }, r ? 'Answer again…' : 'Answer…') : null,
+      !r || r.answer !== 'yes' || !RV.givesSides(r) || older ? U.el('button', { class: 'btn small', 'data-action': 'answer-consent', onclick: async () => { RV._notNow = null; await RV.askConsent(p); rerenderMs(); } }, r ? 'Answer again…' : 'Answer…') : null,
       r && r.answer === 'yes' ? U.el('button', { class: 'btn small', 'data-action': 'contribute', onclick: () => RV.contribute(p) }, 'Contribute corrected lines…') : null,
       r && r.answer === 'yes' && last ? U.el('button', { class: 'btn small ghost', 'data-action': 'send-again', title: 'The issue form for the files saved on ' + last.date.slice(0, 10), onclick: () => openUrl(last.issue) }, 'Open the issue form again…') : null,
       r && r.answer === 'yes' ? U.el('button', { class: 'btn small ghost', onclick: () => RV.withdraw(p) }, 'Withdraw…') : null,

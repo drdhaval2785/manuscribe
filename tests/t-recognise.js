@@ -4,7 +4,7 @@
 // from disk, reading the reference's fixture pages as the reference reads them (rows, text and word spaces, on
 // WebAssembly; on WebGPU too where the browser has it, which is reported); then, on linear.pdf, "Recognise this side"
 // from the Folio tab proposing lines with where they were cut from, nothing over typed text; and the training consent
-// (approved, version 1; a draft refused; the question asked, the answer kept in the project), the package of corrected
+// (approved, version 4; a draft refused; the question asked, the answer kept in the project), the package of corrected
 // lines (their images cut again, their corrected text, the consent record), sealed to a key of the test's own served as
 // the site's contribute.json and opened here by OpenSSL, saved, with the inbox's issue form opened filled in, and the
 // withdrawal with its request; on panchapatha.pdf, a pañcapāṭha side read, its blocks and line counts from the rows
@@ -24,7 +24,7 @@ const DIST = path.join(__dirname, 'node_modules', 'onnxruntime-web', 'dist');
 // a key of the test's own, published as the site's contribute.json
 const KEY = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SPKI = KEY.publicKey.export({ type: 'spki', format: 'der' });
-const CONTRIBUTE = { schema: 1, inbox: 'test-owner/test-inbox', email: 'maintainer@example.org', wordings: ['3'], sides: ['3'], script: 'sa-Deva',
+const CONTRIBUTE = { schema: 1, inbox: 'test-owner/test-inbox', email: 'maintainer@example.org', wordings: ['4'], sides: ['4'], script: 'sa-Deva',
   key: { id: crypto.createHash('sha256').update(SPKI).digest('hex').slice(0, 16), alg: 'RSA-OAEP-256+A256GCM', spki: SPKI.toString('base64') } };
 // what msocr.seal and the inbox do, by OpenSSL: the AES key unwrapped, the lines opened (the tag is GCM's last 16 bytes)
 function openSealed(seal, sealed) {
@@ -366,8 +366,8 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
 
     // ---- consent: the text approved; a draft could not be answered
     const shipped = await page.evaluate(() => ({ v: ME.RecogView.CONSENT.version, ok: ME.RecogView.CONSENT.approved, text: ME.RecogView.CONSENT.paragraphs.join(' ') }));
-    T.check('the consent text is approved (version ' + shipped.v + '): lines and whole folio sides, kept to their language and script, the inbox and the maintainer\'s address, and models trained before a withdrawal remain',
-      shipped.v === '3' && shipped.ok && /CC BY-NC-SA 4.0/.test(shipped.text) && /whole folio sides|that whole side/.test(shipped.text) && /never mixed/.test(shipped.text) && /drdhaval2785\/manuscribe-contributions/.test(shipped.text) && /drdhaval2785@gmail\.com/.test(shipped.text) && /remain, and are not withdrawn/.test(shipped.text), shipped);
+    T.check('the consent text is approved (version ' + shipped.v + '): lines and whole folio sides, the language model among the models they train and what its published counts keep, kept to their language and script, the inbox and the maintainer\'s address, and models trained before a withdrawal remain',
+      shipped.v === '4' && shipped.ok && /CC BY-NC-SA 4.0/.test(shipped.text) && /the language model/.test(shipped.text) && /counts of the short runs of letters/.test(shipped.text) && /whole folio sides|that whole side/.test(shipped.text) && /never mixed/.test(shipped.text) && /drdhaval2785\/manuscribe-contributions/.test(shipped.text) && /drdhaval2785@gmail\.com/.test(shipped.text) && /remain, and are not withdrawn/.test(shipped.text), shipped);
     const draft = await page.evaluate(async () => {
       const C = ME.RecogView.CONSENT, was = C.approved;
       C.approved = false;
@@ -393,6 +393,17 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     await sleep(300);
     const consent = await page.evaluate(() => Object.assign({ version: ME.RecogView.CONSENT.version }, ME.App.project.consent));
     T.check('the answer is kept in the project, with its date, the wording\'s version and the name for the model cards', consent && consent.training.answer === 'yes' && consent.training.rights && consent.training.wording === consent.version && consent.training.name === 'Test library, MS 1, Recognise' && consent.history.length === 1, consent);
+
+    const older = await page.evaluate(() => {
+      const p = ME.App.project, keep = p.consent.training.wording;
+      const offered = () => ME.RecogView.msFold(p).some((el) => el.querySelector && el.querySelector('[data-action="answer-consent"]'));
+      const now = offered();
+      p.consent.training.wording = '3';
+      const was = { offered: offered(), said: ME.RecogView.msFold(p).some((el) => el.getAttribute && el.getAttribute('data-recog') === 'consent-older') };
+      p.consent.training.wording = keep;
+      return { now, was };
+    });
+    T.check('a yes given on an earlier wording (3) is offered again in the Manuscript tab, saying the text has changed; one on the present wording is not', !older.now && older.was.offered && older.was.said, older);
 
     // ---- corrected lines contributed: their images cut again, their corrected text, the consent record
     const pkg = await page.evaluate(async () => {
@@ -438,7 +449,7 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     T.check('one sealed package saved (' + one.name + '): contribution.json in the clear (its id, the name, the count, the consent) and sealed.bin, no line\'s text in the clear',
       saved.length === 1 && sentRun && one.name === 'manuscribe-contribution-' + about.id + '.zip' && one.names.join() === 'contribution.json,sealed.bin' && about.version === 2 && about.sealed === true
         && about.id === 'c' + about.made.slice(0, 10).replace(/-/g, '') + '-' + sha.slice(0, 12) && about.seal.sha256 === sha && about.seal.bytes === sealedBytes.length && about.seal.key === CONTRIBUTE.key.id
-        && about.count === 2 && about.sides === 0 && about.consent.answer === 'yes' && about.wording.version === '3' && about.manuscript.script === 'sa-Deva' && about.consent.script === 'sa-Deva'
+        && about.count === 2 && about.sides === 0 && about.consent.answer === 'yes' && about.wording.version === '4' && about.manuscript.script === 'sa-Deva' && about.consent.script === 'sa-Deva'
         && about.inbox === CONTRIBUTE.inbox && !one.about.includes('संशोधितम्'),
       { name: one.name, names: one.names, about: Object.assign({}, about, { wording: undefined, seal: about.seal && { key: about.seal.key, bytes: about.seal.bytes } }) });
     let inner = null;
