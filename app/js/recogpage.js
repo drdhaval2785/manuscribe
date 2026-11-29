@@ -39,8 +39,9 @@
         if (/\s/.test(c)) continue;
         // whitespace before a row's first letter ends the row before it
         while (pos < spaced.length && /\s/.test(spaced[pos])) { if (line || !out.length) line += spaced[pos]; else out[out.length - 1] += spaced[pos]; pos++; }
-        if (spaced[pos] !== c) return null;
-        line += c; pos++;
+        // a letter outside the Basic Multilingual Plane (Devanagari Extended-A, U+11B00) is two UTF-16 units
+        if (!spaced.startsWith(c, pos)) return null;
+        line += c; pos += c.length;
       }
       out.push(line);
     }

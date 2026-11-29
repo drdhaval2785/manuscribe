@@ -82,6 +82,14 @@ function maxDiff(a, b) {
   return m;
 }
 
+// a block's word spaces given back to its rows with a letter outside the Basic Multilingual Plane among them (the
+// recogniser's alphabet has Devanagari Extended-A: U+11B01, U+11B03, U+11B09), a space between rows ending the first;
+// needs no fixture
+if (RP && RP.splitSpaced) {
+  const x = '\u{11B01}', got = RP.splitSpaced(['रामः' + x + 'गच्छति', 'वनम्'], 'रामः ' + x + 'गच्छति वनम्');
+  T.check('a block\'s word spaces go back to its rows when a letter of Devanagari Extended-A (two UTF-16 units) is among them',
+    Array.isArray(got) && got[0] === 'रामः ' + x + 'गच्छति ' && got[1] === 'वनम्', got);
+}
 const dir = fixturesDir();
 const jobs = [];                       // pages whose maps the segmenter makes again, after the checks done in Node
 if (!dir) {
