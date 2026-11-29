@@ -51,6 +51,9 @@ ME.FOLIO_CSS = String.raw`
   border-radius: 2px; box-shadow: inset 0 -1px 0 rgba(110, 70, 30, .09); cursor: text;
 }
 .line:hover { background: rgba(255, 255, 255, .16); }
+/* a pañcapāṭha's side columns run out to the edges of the leaf, beside the blocks above, below and between them: some
+   room, about two akṣaras, at each side of their lines keeps the letters off the edge and off the blocks beside them */
+.layout-pancapatha .box-left .line, .layout-pancapatha .box-right .line { padding-inline: 1.5em; }
 .line.current { background: rgba(255, 210, 90, .20); box-shadow: inset 0 -1.5px 0 rgba(178, 58, 38, .5); }
 .lnums {
   position: absolute; right: calc(100% + 4px); top: 0; bottom: 0; width: 22px; display: flex; flex-direction: column;

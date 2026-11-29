@@ -56,6 +56,18 @@ const { launch, sleep, checks, WORK, SAMPLE } = require('./h');
   T.check('Open… with XML starts a new transcription from it', await page.evaluate(() => { const m = document.querySelector('.modal'); return !!m && /opened\.xml/.test(m.innerText); }));
   await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-foot .btn')].find((x) => /cancel/i.test(x.textContent)) || document.querySelector('.modal-head .icon-btn'); if (b) b.click(); });
   await sleep(300);
+  // a pañcapāṭha's side columns: room at each side of their lines, on screen and in the HTML page
+  const pan = await page.evaluate(async () => {
+    const p = ME.Model.upgrade(ME.Model.newProject({ meta: { title: 'Pan', siglum: 'P' }, layoutType: 'pancapatha', lines: { main: 4, top: 2, bottom: 2, left: 6, right: 6 }, folios: {} }));
+    p.pdf = { name: 'x.pdf', pages: 1 };
+    p.pages = { '1r': { boxes: { main: ['मूलम्'], top: ['उपरि'], bottom: ['अधः'], left: ['वामपार्श्वे टीका'], right: ['दक्षिणपार्श्वे टीका'] } } };
+    await ME.Store.putProject(p); await ME.App.open(p.id); await new Promise((r) => setTimeout(r, 400));
+    const pad = (box) => { const l = document.querySelector('#editor-pane .box-' + box + ' .line'), s = getComputedStyle(l); return { l: parseFloat(s.paddingLeft), r: parseFloat(s.paddingRight), fs: parseFloat(s.fontSize) }; };
+    const html = (await ME.Export.html(p, {})).html;
+    return { left: pad('left'), right: pad('right'), main: pad('main'), html: /\.layout-pancapatha \.box-left \.line, \.layout-pancapatha \.box-right \.line \{ padding-inline: 1\.5em; \}/.test(html) };
+  });
+  const room = (x) => x.l > 0 && Math.abs(x.l - 1.5 * x.fs) < 0.5 && Math.abs(x.r - x.l) < 0.5;
+  T.check('in a pañcapāṭha the lines of the left and right columns have about two akṣaras of room at each side (the main text\'s none), and the HTML page the same', room(pan.left) && room(pan.right) && pan.main.l === 0 && pan.html, pan);
   if (fs.existsSync(SAMPLE)) {
     await open(SAMPLE);
     T.check('Open… with an edition package opens the edition', await page.evaluate(() => !!ME.Edition.current && !document.getElementById('edition-view').hidden));
