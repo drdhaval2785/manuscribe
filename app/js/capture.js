@@ -26,7 +26,8 @@
     const embedded = await ME.PrintHTML.fonts(ed, built, list);
     say(0.22, 'Laying out the pages…');
     // hold: the pages stay out of the layout when they are done, and are taken one at a time below
-    const html = ME.PrintHTML.html(ed, list, built, { fonts: embedded, bare: !!o.bare, hold: true });
+    // (indices: the ones ticked in Export, as on the print page; all four when not given)
+    const html = ME.PrintHTML.html(ed, list, built, { fonts: embedded, bare: !!o.bare, indices: o.indices, hold: true });
     // the fonts Manuscribe can set text in: those of the page that are TrueType, in the page's order
     // (Tiro is among them where the edition has Devanagari); the first is the document's own font
     const tiro = embedded.some((f) => f.kind === 'tiro') ? await ME.Publish.font() : null;

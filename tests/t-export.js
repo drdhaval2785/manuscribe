@@ -78,6 +78,13 @@ const { launch, sleep, checks, WORK, exportVia } = require('./h');
     ok('for a book there are no indices, whatever the choice', !/## Index of/.test(mdBook) && pdfBook.pages < pdfAll.pages, { book: pdfBook.pages, all: pdfAll.pages });
     const html = ME.PrintHTML.html(ed, list, built, { fonts: [] }), htmlNone = ME.PrintHTML.html(ed, list, built, { fonts: [], indices: none });
     ok('the print page carries the indices chosen in its data', /"indices":\{"words":\[\["/.test(html) && /"indices":\{"words":\[\],"padas":\[\],"quotes":\[\],"byWork":\[\]\}/.test(htmlNone));
+    // the PDF captured from the page, and the page opened for the browser's print dialog: the same choice
+    const capAll = await ME.Capture.pdf(ed, list, built, {}), capNone = await ME.Capture.pdf(ed, list, built, { indices: none });
+    ok('the PDF captured from the print page has pages of indices after the text, and none when none is chosen', capAll.pages > capNone.pages, { all: capAll.pages, none: capNone.pages });
+    let written = '';
+    const win = { closed: false, document: { open() {}, write(h) { written = h; }, close() {} } };
+    await ME.PrintHTML.open(ed, list, built, win, { indices: none });
+    ok('the page opened for the print dialog carries the indices chosen', /"indices":\{"words":\[\],"padas":\[\],"quotes":\[\],"byWork":\[\]\}/.test(written), written.length);
     await same('latex', ctxWork, () => Publish.texFiles(ed, list, built), 'zip');
     await same('dts', ctxWork, () => ME.DTS.files(ed, [{ work, built }]), 'zip');
     await same('saktumiva', ctxWork, () => Edition.saktumivaFiles(ed, list, 'main'), 'zip');

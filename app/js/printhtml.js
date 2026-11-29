@@ -595,7 +595,8 @@ h2 { font-size: calc(var(--size) * 1.1); font-weight: 600; margin: 6mm 0 2mm; }
   // Opens the edition, laid out, in a new window, and asks the browser to print it.
   // win: a tab opened already, in the click that asked for it (as Safari requires); else one is opened now
   P.open = async function (ed, list, built, win, opts) {
-    const html = P.html(ed, list, built, { autoPrint: true, fonts: await P.fonts(ed, built), bare: !!(opts && opts.bare) });
+    // the indices ticked in Export, and the witnesses, whose languages choose a CJK font, as for the page saved
+    const html = P.html(ed, list, built, { autoPrint: true, fonts: await P.fonts(ed, built, list), bare: !!(opts && opts.bare), indices: opts && opts.indices });
     const w = win && !win.closed ? win : window.open('', '_blank');
     if (!w) throw new Error('the browser blocked the new window: allow pop-ups for this page, or save the page and open it');
     w.document.open(); w.document.write(html); w.document.close();
