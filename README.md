@@ -2,7 +2,7 @@
 
 <h1 align="center">Manuscribe</h1>
 
-<p align="center">Diplomatic transcription of Sanskrit manuscripts, in your browser, with a scan of the folio above the text you type.</p>
+<p align="center">Diplomatic transcription of Sanskrit manuscripts, in your browser, with a scan of the folio above the text you type; and critical editions made from the transcriptions.</p>
 
 <p align="center"><b><a href="https://drdhaval2785.github.io/manuscribe/">Open Manuscribe</a></b> · <a href="https://github.com/drdhaval2785/manuscribe/releases/latest/download/Manuscribe.zip">Download it, for use without the internet</a></p>
 
@@ -11,7 +11,10 @@ manuscript is shown at the top. Below it you type into a copy of the folio with 
 proportions, blocks and number of lines, so that each line you type sits opposite its line on the
 scan. You mark what the scribe did (deletions, additions, marginal notes, gaps and so on) with
 keyboard shortcuts, and export [TEI](https://tei-c.org/) XML in the
-[Saktumiva](https://www.saktumiva.org/wiki/tei) subset, or a single HTML page for reading.
+[Saktumiva](https://www.saktumiva.org/wiki/tei) subset, or a single HTML page for reading. Manuscribe can also read
+a folio side itself and propose its lines, for you to correct ([Recognition in this browser](#recognition-in-this-browser)).
+Several transcriptions of one text then make a critical edition: collation, your decisions, the apparatus,
+stemmatics and print ([Editions](#editions-many-witnesses-of-one-text)).
 
 ## Contents
 
@@ -41,9 +44,11 @@ keyboard shortcuts, and export [TEI](https://tei-c.org/) XML in the
 
 ## Features
 
-- **Nothing to install.** No server and no account are needed. The internet is needed only to fetch, once, the font
-  of a script that needs one (Tiro, 1.5 MB, for Devanagari), which the browser then keeps; Latin, Greek, Arabic,
-  Chinese and other scripts every computer has fonts for need nothing. After that it works offline.
+- **Nothing to install.** No server and no account are needed. The internet is needed only to fetch, once, what the
+  browser then keeps: the font of a script that needs one (Tiro, 1.5 MB, for Devanagari; Latin, Greek, Arabic, Chinese
+  and other scripts every computer has fonts for need nothing), the fonts an edition is printed in, and the
+  recognition models if you read folio sides with them (about 80 MB). After that it works offline. A copy opened from
+  disk looks once a day for a newer version, and GitHub is reached only if you share an edition there.
 - **Your manuscripts stay on your computer.** Nothing is uploaded anywhere.
 - **Four layouts:** linear, tripāṭha, pañcapāṭha and interlinear. A single folio can differ from
   the rest of the manuscript.
@@ -61,6 +66,10 @@ keyboard shortcuts, and export [TEI](https://tei-c.org/) XML in the
 - **Exports:** TEI XML (whole manuscript, one folio, or one file per stream) and a self-contained
   HTML page.
 - **Import** of an existing XML transcription, so that you can add markup to it.
+- **Recognition in this browser:** a folio side read by the recognition models and its lines proposed, the letters the
+  models were unsure of marked; or text from Transkribus, eScriptorium, Kraken or any other program brought in.
+- **Editions** of many witnesses: normalisation, collation, your decisions, the apparatus, stemmatics, commentaries in
+  layers, and the edition as a PDF, LaTeX, Markdown, TEI and a page to read.
 - **Automatic saving,** automatic backups, and backup files for moving between computers.
 
 ## Getting started
@@ -597,7 +606,8 @@ and keeps what is done.
   script that is not in Unicode cannot be typed, and so cannot be transcribed in Manuscribe or any other program
   until it is encoded; worldswritingsystems.org counts 128 such scripts of the 293 it lists.
 - **The table:** click a citation ID. Each row is a witness, or both states of one that has corrections, in the
-  order of the aligner's guide tree, so similar witnesses sit together. Columns where witnesses differ are
+  order of Saktumiva's guide tree, so similar witnesses sit together (with the other two methods, in the order of
+  trust). Columns where witnesses differ are
   shaded, and **Next difference** goes to them. **Show** switches between the normalised form and the text as
   written. Click a cell for its reading, its place, the rules that touched it and, if the witness has its PDF here,
   the line itself from the scan. **Go to this line** opens the witness there.
@@ -610,9 +620,9 @@ and keeps what is done.
 - **How far the witnesses agree:** a table of each pair, over all blocks or over the passages you tick as samples.
   A lacuna or an absent block counts neither way, so lost text never looks like agreement.
 - **Saving and importing:** the table saves as CollateX input, a CollateX table, a TEI corpus for Saktumiva's matrix
-  editor, or Manuscribe's own file. **Import alignment…** (under **More**, at the Full level) reads a file saved by Saktumiva, a CollateX table or a TEI
+  editor, or Manuscribe's own file. **Import alignment…** (in **Tools**, with *Align again, and import an alignment made elsewhere* switched on, as at the Full level) reads a file saved by Saktumiva, a CollateX table or a TEI
   corpus. It must spell the same text as the block, or it is refused, so that every reading keeps its place in the
-  manuscript. An imported alignment stays until its text changes or you choose **More › Align again**.
+  manuscript. An imported alignment stays until its text changes or you choose **Align again**, in Tools too.
 
 #### Reading the text, word by word
 
@@ -626,13 +636,14 @@ appears below, if the witness has its PDF here.
   most trusted first; **Collation settings…** in the Collate step changes it at any time, and nothing has to be aligned again.
 - **Only real differences are marked.** Readings that differ only in spelling the normalisation rules ignore, or only in
   spacing and punctuation, count as one reading. A long compound with differences far apart is divided around them.
-- **Your choice:** the buttons, or the keys 1 to 9, choose another reading. **Follow the votes again** takes it back,
+- **Your choice:** the buttons, or the keys 1 to 9, choose another reading. **Withdraw decision** (Delete) takes it back,
   and Undo works as everywhere. **Join with the next word** makes two words one place of variation.
 - **Go through** can be set to only the ties, or only the places you have not chosen yet.
 - **Save** can write the proposed text with its differences listed under it.
 
 The proposed text is a starting point for your decisions, not an edition. The letters underneath decide which words
-line up, so if a word's readings look wrong, **See the letters** opens the letter table at that place.
+line up, so if a word's readings look wrong, **Correct the alignment here** (with the letter view switched on) opens
+the letter table at that place.
 
 #### Decisions
 
@@ -663,7 +674,7 @@ come back if you withdraw it. Esc leaves the stretch.
   probable or uncertain, and uncertain places get a wavy line in the text.
 - **Why** takes any of lectio difficilior, usus scribendi, metre, stemma, sense, parallel or testimonium, grammar,
   and a note.
-- **Follow the votes again** returns the place to the proposal. Nothing is overwritten: a new decision supersedes the
+- **Withdraw decision** returns the place to the proposal. Nothing is overwritten: a new decision supersedes the
   old one, and the earlier ones are listed with it.
 - **A decision stays only where its text is.** It remembers what each witness read when you made it. If a witness is
   re-transcribed so that it reads differently there, the decision is not applied, and the place is marked for review.
@@ -745,9 +756,10 @@ head, no indices, and no versions at the foot of the pages. The file is named `�
   in print, underline the words where the witnesses differ, show or hide spelling variants, singular readings and
   readings before correction, and colour the words by how much the witnesses differ. No block IDs are shown.
   **Print a draft** prints, or saves as PDF: a draft, not a typeset edition.
-- **Notes are keyed to the text:** each place with an entry has a small number after its reading, counting from 1
-  in each block, and its note at the foot of the page begins with the block and that number. Under **How the
-  apparatus is written**, *Notes keyed by* can be set to line numbers instead, as in many printed editions.
+- **Notes are keyed to the text:** in print (the print page and the PDF) each place with an entry has a small number
+  after its reading, counting from 1 on each page, and its note at the foot of that page begins with the same number,
+  so that no block IDs need be printed. Under **How the apparatus is written**, *Notes keyed by* can be set to line
+  numbers instead, as in many printed editions.
 - **PDF:** saved at once as a file, in any script, with no print dialog and no new tab. Manuscribe lays the print page
   out in this browser, out of sight, exactly as the HTML page is shown, and writes each word into the PDF where the
   browser put it, set in its font and shaped by [HarfBuzz](https://harfbuzz.github.io/): the PDF looks as the page
@@ -1078,8 +1090,9 @@ and for AI output the prompt, of which only a SHA-256 hash is kept.
 
 ### Recognition in this browser
 
-Manuscribe can also read a folio side itself, on your computer, with three models: a **line segmenter** that finds the
-rows and blocks, a **line recogniser** for Devanagari manuscripts, and a **word spacer** for Sanskrit.
+Manuscribe can also read a folio side itself, on your computer, with four models: a **line segmenter** that finds the
+rows and blocks, a **line recogniser** for Devanagari manuscripts, a **language model** of how Sanskrit runs letter by
+letter, and a **word spacer** for Sanskrit. The last two may be left out.
 
 - **The recognition pack.** Settings › Recognition shows the site's newest pack in front, part by part, each with its
   size: ONNX Runtime Web, which runs the models (29 MB with WebGPU, 15 MB where the browser has none), the segmenter
@@ -1153,7 +1166,7 @@ rows and blocks, a **line recogniser** for Devanagari manuscripts, and a **word 
   [manuscribe-contributions](https://github.com/drdhaval2785/manuscribe-contributions) repository on GitHub with its
   form filled in, and you attach the file there (a GitHub account is needed). The issue is public: it shows the
   manuscript's name you gave, the number of lines and your GitHub account, not the lines. A bot answers on it once
-  the package is registered. Lines beyond 20 MB go in several files. With the consent of the present wording (2),
+  the package is registered. Lines beyond 20 MB go in several files. With the consent of the present wording (3),
   the file also holds the image of each folio side whose blocks you have drawn on that side itself (Calibrate; not a
   calibration drawn on another side and applied to all, which only roughly fits the others) and whose every block
   holds as many lines of text as you gave it, with the blocks and their counts: those teach the segmenter, which finds
@@ -1268,6 +1281,13 @@ the print page and PDF, the Markdown, the reader and the LaTeX.
 | Proofreading levels | A line for each level, in order: what is checked at it (see Proofreading levels) |
 | Notes without a placeholder | The list of types, `FR, HND, CSP` to begin with |
 
+**Recognition** is about this browser, as Interface is: the recognition pack (see
+[Recognition in this browser](#recognition-in-this-browser)): the site the packs come from, the newest pack with the
+parts to keep ticked, **Older models**, **Read a pack from a folder…**; whether to read with the language model; how
+the models run (WebGPU where the browser has it, else WebAssembly, or WebAssembly only); which letters the model was
+unsure of are marked (under 50, 70 or 90 %, or none); and whether to be asked, for each manuscript, if its corrected
+lines may help train the models.
+
 ## Saving and backups
 
 Your work is saved automatically in the browser on this computer, together with the PDF. Clearing
@@ -1317,7 +1337,12 @@ Manuscribe.html         launcher to double-click (redirects to app/index.html)
 index.html              the front page of the website (GitHub Pages); its links come from app/js/site.js
 LICENSE                 GNU General Public License, version 3
 tools/package.mjs       makes the downloadable copy, Manuscribe.zip (for each release)
-.github/workflows/      release.yml: a release with Manuscribe.zip for each version tagged
+tools/precache.mjs      writes the list of files app/sw.js keeps offline, and app/version.json (run after any change in app/)
+tools/bundle-*.mjs      make the generated files in app/vendor/: the aligner, HarfBuzz, the metre lists
+tests/                  the browser tests; tests/README.md says how to run them
+CITATION.cff            how to cite Manuscribe
+.github/workflows/      release.yml: a release with Manuscribe.zip for each version tagged; tests.yml: the tests on
+                        Windows, macOS and Linux, after each push
 app/index.html          the application
 app/css/app.css         the look of the application
 app/img/                the logo, and the icons of the installed app
@@ -1341,10 +1366,12 @@ app/js/
   importxml.js          the tolerant XML reader, for paste and import
   zip.js                ZIP files, using the browser's own compression
   edition.js            editions: witnesses, citation IDs, packages
+  steps.js              the parts of the edition screen: Share, the Tools of the Collate step, Publish
   normalize.js          normalisation: writing, rules, profiles, offset map, tokens
   tokens.js             from stored lines to witness layers and tokens with source pointers
   normview.js           the Normalisation part of the edition screen, and its preview
   collate.js            collation: the aligner in a Worker, tables, agreement, exchange formats
+  engines.js            the other two aligners (all witnesses together, against a base text), run in the same Worker
   collateedit.js        correcting a table: the operation log, locks, places to check, aligning around locks
   collateview.js        the Collation part of the edition screen, and the table
   apparatus.js          the edited text and apparatus: entries, conventions, checks, search, TEI
@@ -1353,6 +1380,7 @@ app/js/
   stemma.js             stemmatics: agreement, distance, trees, parsimony, copies, reconstruction, NEXUS and DOT
   stemmaview.js         the stemmatic workbench and its drawings
   metre.js              syllable weight, and which metre a verse is in
+  layerids.js           citation IDs that name a layer (b2.47, c2.47-1, ca2.47-1-1): parents, links, reading order
   layers.js             links between a commentary and its base text, evidence, testimonia and parallels
   concord.js            the concordance over witnesses and brought-in texts, and the word and pāda indices
   layersview.js         the screens for links, the registers, the concordance and the indices
@@ -1361,11 +1389,13 @@ app/js/
   release.js            issuing a version: the self-check, and every output at once
   exchangeview.js       the screens for comparing, GitHub, kept copies and issuing
   features.js           what is shown: the level, a switch for each tool, the language packs
-  htr.js                text proposed by recognition or AI: PAGE-XML, ALTO and plain text, error rate, memorisation test
+  htr.js                text proposed by recognition or AI: PAGE-XML, ALTO and plain text, error rate, memorisation test;
+                        the doubtful letters marked, and how sure the recogniser was, in the status bar
   recogimage.js         recognition: grey and resizing exactly as the Python reference (PIL) does them
   recogvector.js        recognition: the segmenter's maps turned into baselines and outlines
   recogrows.js          recognition: rows and blocks (tripāṭha, pañcapāṭha) found from the baselines, told or not the layout
   recogread.js          recognition: a row cut out along its baseline, scaled, its recogniser output decoded
+  recoglm.js            recognition: the language model, and the search that reads a row with it
   recogspace.js         recognition: Sanskrit word spaces, by the spacer's network and its letter tables
   recogpage.js          recognition: a whole folio side, from its pixels to its rows' text
   recogworker.js        recognition: ONNX Runtime Web and the modules above in a worker built from source
@@ -1374,27 +1404,34 @@ app/js/
                         of corrected lines (sealed, then sent by a GitHub issue)
   dts.js                the edition as static files in the shape of DTS 1.0
   printhtml.js          the print edition as pages laid out by the browser, in any script, for Save as PDF
+  capture.js            the PDF taken from those pages as the browser laid them out, in any script
+  fontlib.js            a font for every script: which one, fetched once and kept, cut to the glyphs used
   shaper.js             HarfBuzz text shaping, from WebAssembly, for the PDF
   pdfwrite.js           a small PDF writer: shaped glyphs in an embedded font, searchable
   typeset.js            the print edition as a PDF: pages, numbered lines, the apparatus at the foot
   ui.js                 dialogs and forms
   pdfview.js            the PDF pane and calibration
   editor.js             the folio editor
+  follow.js             the scan following the akṣara being typed
   commands.js           tags, shortcuts, the toolbar, the Tag tab
   export.js             TEI export and its dialog
+  exportview.js         the one Export dialog: every output, by kind
   exporthtml.js         the HTML export
   teischema.js          elements and attributes allowed by TEI (generated)
   tagsummary.js         the summary of tags and attributes
   app.js                the application and its tabs
-app/vendor/             pdf.js 3.11.174; saktumiva-aligner.js, generated from Saktumiva 2.0 by tools/bundle-aligner.mjs
+app/vendor/             pdf.js 3.11.174; saktumiva-aligner.js, generated from Saktumiva 2.0 by tools/bundle-aligner.mjs;
+                        harfbuzz.wasm.js (tools/bundle-harfbuzz.mjs); metres.js (tools/bundle-metres.mjs)
 ```
 
 **After changing any file in `app/`, run `node tools/precache.mjs`.** It writes the list of files that
 `app/sw.js` keeps offline, with a version made from their contents, so that browsers see the change
 and offer to reload into it; `tests/t-offline.js` fails while the list is out of date.
 
-**Making a release.** Set `ME.VERSION` in `app/js/util.js`, run `node tools/precache.mjs`, commit,
-then tag and push the tag: `git tag v0.9.1 && git push origin v0.9.1`. The Release workflow
+**Making a release.** Set `ME.VERSION` in `app/js/util.js`, and the same version in `CITATION.cff` and in the two
+examples of the versions line under Publishing above; run `node tools/precache.mjs`, commit (Manuscribe and its
+companions, manuscript_ocr, manuscribe-models, manuscribe-contributions and sanskrit-spacer, always carry the same
+version number, and are bumped together), then tag and push the tag: `git tag v0.9.1 && git push origin v0.9.1`. The Release workflow
 (`.github/workflows/release.yml`) checks that the tag and the version agree, makes `Manuscribe.zip`
 with `tools/package.mjs`, and attaches it to a GitHub release. The download link on the front page
 and in the README always gives the newest one, and copies already downloaded say that it is out.
@@ -1449,6 +1486,6 @@ It includes these components, which keep their own licences:
 | Metre lists of [Sanskrit metres](https://github.com/shreevatsa/sanskrit), Shreevatsa Rajagopalan, from the Vṛttaratnākara and a large list input by Dr. Dhaval Patel, the latter after Anand Mishra's [Chanda](http://sanskrit.sai.uni-heidelberg.de/Chanda/HTML/) as scraped by Mārcis Gasūns (`app/vendor/metres.js`, made by `tools/bundle-metres.mjs`) | GNU GPL 2.0, as in that project |
 | Element and attribute lists from the [TEI P5 Guidelines](https://tei-c.org/) | CC BY 3.0 and BSD 2-Clause, © TEI Consortium |
 | [ONNX Runtime Web](https://onnxruntime.ai/) 1.31.1, Microsoft, fetched with the recognition pack and kept in the browser, never shipped with Manuscribe | MIT |
-| The recognition models (segmenter, recogniser, word spacer) of the recognition pack, fetched and kept in the browser, never shipped with Manuscribe; each model's card says what it learned from | CC BY-SA 4.0 |
+| The recognition models (segmenter, recogniser, language model, word spacer) of the recognition pack, fetched and kept in the browser, never shipped with Manuscribe; each model's card says what it learned from | CC BY-NC-SA 4.0 from 27 November 2026, the word spacer CC BY-SA 4.0; earlier packs CC BY-SA 4.0 |
 
 The tag set follows the [Saktumiva TEI guide](https://www.saktumiva.org/wiki/tei).
