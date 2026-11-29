@@ -2,7 +2,7 @@
 // notes always on the page of their line and never past the margin, over many pages; the text searchable; and
 // the button on the apparatus screen. With the owner's package too, if it is here.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, importSample, WORK, exportVia } = require('./h');
+const { launch, sleep, checks, importSample, WORK, exportVia, crashed } = require('./h');
 
 (async () => {
   const T = checks('PDF in the browser');
@@ -116,4 +116,4 @@ const { launch, sleep, checks, importSample, WORK, exportVia } = require('./h');
   } else T.skip('the owner’s package', 'not on this computer');
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

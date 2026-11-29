@@ -784,10 +784,20 @@
     canvas.width = view.width;
     canvas.height = view.height;
     await page.render({ canvasContext: canvas.getContext('2d'), viewport: view }).promise;
+    try { page.cleanup(); } catch (e) { /* (what pdf.js decoded: the canvas holds what is wanted) */ }
     Scan.pages.set(key, canvas);
-    if (Scan.pages.size > 4) Scan.pages.delete(Scan.pages.keys().next().value);
+    if (Scan.pages.size > 4) { const k = Scan.pages.keys().next().value, c = Scan.pages.get(k); Scan.pages.delete(k); c.width = 0; c.height = 0; }
     return canvas;
   }
+  /* The witnesses' PDFs and their drawn pages let go, when the edition screen is left: each PDF is held whole, three
+     of them at most, and Safari keeps a canvas's memory until it is emptied. */
+  CollateView.freeScans = function () {
+    for (const task of Scan.docs.values()) task.then((d) => d.destroy()).catch(() => {});
+    Scan.docs.clear();
+    for (const c of Scan.pages.values()) { c.width = 0; c.height = 0; }
+    Scan.pages.clear();
+    Scan.seq++;
+  };
 
   /* Puts the line a reading stands on into `host`. -> what it showed, for the tests and for telling the editor. */
   CollateView.showScan = async function (host, p, src) {

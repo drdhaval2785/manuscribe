@@ -2,7 +2,7 @@
 // in tripāṭha, pañcapāṭha and linear witnesses. The two page layouts give the same logical text; links follow the
 // cases of the DHARMA guide; evidence is only what is recorded, and silence never counts for a reading; the
 // concordance, the indices and the reader.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('layers');
   const T = checks('Layered texts and evidence');
@@ -208,4 +208,4 @@ const { launch, sleep, checks } = require('./h');
     && five.lines.left === 20 && five.lines.right === 20, five);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exitCode = 1; });
+})().catch(crashed);

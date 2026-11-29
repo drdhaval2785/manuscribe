@@ -2,7 +2,7 @@
 // falls on the page; the whole page in page mode; a few drawn pages kept, the oldest freed, fewer on a phone; and
 // the leaf detection and the paper colour still right. Uses linear.pdf from the repository folder.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, ROOT } = require('./h');
+const { launch, sleep, checks, ROOT, crashed } = require('./h');
 (async () => {
   const T = checks('What is drawn of a scan');
   const pdf = path.join(ROOT, 'linear.pdf');
@@ -58,4 +58,4 @@ const { launch, sleep, checks, ROOT } = require('./h');
     T.check('on a phone two drawn pages are kept and a canvas has at most 12 megapixels (' + (d.px / 1e6).toFixed(1) + ')', d.cache <= 2 && d.px <= 12e6, d);
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

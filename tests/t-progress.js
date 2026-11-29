@@ -1,6 +1,6 @@
 // A long export shows that it is working: a bar that appears at once, moves through its stages and goes away, and a
 // page that is not frozen meanwhile.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 (async () => {
   const { browser, page } = await launch('progress', { fonts: true });
@@ -95,4 +95,4 @@ const { LANGS, make, buildInPage } = require('./languages');
     T.check('over one long block the layout reports within the block, and never above 100% (' + percents.join(', ') + ')', percents.length > 1 && percents.every((p) => p >= 0 && p <= 100) && said.every(([f]) => f <= 1), said.slice(0, 12));
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

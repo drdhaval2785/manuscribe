@@ -47,10 +47,26 @@
 
   const tag = (s) => ((s.charCodeAt(0) << 24) | (s.charCodeAt(1) << 16) | (s.charCodeAt(2) << 8) | s.charCodeAt(3)) >>> 0;
 
-  /* A font for shaping. bytes: the TTF. -> {upem, shape(text) -> [{g, cl, ax, ay, dx, dy}] in font units} */
-  Shaper.font = function (bytes) {
+  /* WebAssembly's memory never shrinks, and each font given to HarfBuzz is copied into it: a whole font (Tiro, a Noto
+     font of 13-24 MB for Chinese or Japanese) was copied again by every export, so that a long session's memory only
+     grew (0.74 MB more for each Tiro, measured 29 November 2026). A font is made into a shaper once and kept, known by
+     a hash of all its bytes; one asked for with {keep: false} (a font cut down to one edition's glyphs) is made anew,
+     and its user lets it go with destroy() when done. */
+  const made = new Map();
+  const hashOf = (b) => { let h = 2166136261 >>> 0; for (let i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 16777619) >>> 0; } return b.length + ':' + h.toString(16); };
+
+  /* A font for shaping. bytes: the TTF. -> {upem, shape(text) -> [{g, cl, ax, ay, dx, dy}] in font units, nominal(cp),
+     width(text), kept (true: shared, never destroyed), destroy()} */
+  Shaper.font = function (bytes, opts) {
     const x = inst;
     if (!x) throw new Error('call Shaper.load first');
+    const key = opts && opts.keep === false ? null : hashOf(bytes);
+    if (key && made.has(key) && made.get(key).inst === x) return made.get(key).sh;
+    const sh = makeFont(x, bytes);
+    if (key) { sh.kept = true; made.set(key, { inst: x, sh }); }
+    return sh;
+  };
+  function makeFont(x, bytes) {
     const ptr = x.malloc(bytes.length);
     new Uint8Array(x.memory.buffer, ptr, bytes.length).set(bytes);
     const blob = x.hb_blob_create(ptr, bytes.length, 2 /* writable: HarfBuzz may use it in place */, 0, 0);
@@ -87,8 +103,18 @@
     // the glyph the font gives a character on its own (its cmap), or 0
     const gp = x.malloc(4);
     const nominal = (cp) => (x.hb_font_get_nominal_glyph(font, cp, gp) ? new Uint32Array(x.memory.buffer, gp, 1)[0] : 0);
-    return { upem, shape, nominal, width: (text, opts) => shape(text, opts).reduce((a, g) => a + g.ax, 0) };
-  };
+    let gone = false;
+    const destroy = () => {
+      if (gone || out.kept) return;
+      gone = true;
+      x.hb_font_destroy(font); x.hb_face_destroy(face); x.hb_blob_destroy(blob);
+      x.free(gp); x.free(ptr);
+      for (const p of langs.values()) x.free(p);
+      cache.clear();
+    };
+    const out = { upem, shape, nominal, width: (text, opts) => shape(text, opts).reduce((a, g) => a + g.ax, 0), kept: false, destroy };
+    return out;
+  }
   Shaper.tag = tag;
 
   ME.Shaper = Shaper;

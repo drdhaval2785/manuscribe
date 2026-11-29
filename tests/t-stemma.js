@@ -1,5 +1,5 @@
 // Stemmatics on a synthetic tradition with a known stemma; lacunae; NEXUS structure; browser timings.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('stemma');
   const T = checks('Stemmatics');
@@ -60,4 +60,4 @@ const { launch, checks } = require('./h');
   for (const [n, ok, x] of res) T.check(n, ok, x);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exitCode = 1; });
+})().catch(crashed);

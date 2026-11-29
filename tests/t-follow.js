@@ -5,7 +5,7 @@
 // not), a pinch that zooms; and the figure of letters per line, given at setup and kept for old projects. Uses
 // linear.pdf from the repository folder.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, ROOT } = require('./h');
+const { launch, sleep, checks, ROOT, crashed } = require('./h');
 (async () => {
   const T = checks('The scan follows the letter');
   const { browser, page } = await launch('follow');
@@ -170,4 +170,4 @@ const { launch, sleep, checks, ROOT } = require('./h');
       picked.at.box === 'main' && picked.at.i === 3 && picked.at.off === picked.at.half && picked.dragKept, picked);
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

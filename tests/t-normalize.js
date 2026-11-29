@@ -1,5 +1,5 @@
 // Tokens and normalisation: every token maps back to its line; the layers; the rules and their published examples.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('normalize');
   const T = checks('Tokens and normalisation');
@@ -62,4 +62,4 @@ const { launch, checks } = require('./h');
   T.check('letters beyond the first 65,536 (hieroglyphs, Brahmi, Grantha) are kept whole, each with its place in the line', astral.text === '𓀀𓁐𑀓𑀫𑀮𑌕𑌮𑌲' && astral.places && astral.units, astral);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exitCode = 1; });
+})().catch(crashed);

@@ -5,7 +5,7 @@
 // plugin, as GitHub, Obsidian and Pandoc read Markdown, and checked as rendered.
 const MarkdownIt = require('markdown-it');
 const footnote = require('markdown-it-footnote');
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 
 const md = new MarkdownIt({ html: true }).use(footnote);
@@ -61,4 +61,4 @@ const render = (s) => { const html = md.render(s); const d = { html, count: (re)
     T.check('Export offers Markdown for an edition (also for a book) and for a transcription, named .md and .book.md', r.offered.edition && r.offered.project && r.offered.kind && r.offered.book && /\.md$/.test(r.file) && /\.book\.md$/.test(r.bookFile) && !/\.book/.test(r.file), { offered: r.offered, file: r.file, bookFile: r.bookFile });
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

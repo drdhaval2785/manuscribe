@@ -1,7 +1,7 @@
 // The screens, driven as an editor would: copying several lines; and, with the owner's package, the trust order,
 // the text view, the apparatus, the workbench and the reader file opened from disk with no network.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, importSample, WORK, exportVia, fileUrl } = require('./h');
+const { launch, sleep, checks, importSample, WORK, exportVia, fileUrl, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('screens');
   const T = checks('Screens');
@@ -72,4 +72,4 @@ const { launch, sleep, checks, importSample, WORK, exportVia, fileUrl } = requir
     await b2.close();
   }
   T.done();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exitCode = 1; });
+})().catch(crashed);

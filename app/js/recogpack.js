@@ -360,11 +360,22 @@
     const lm = hasPart(m, 'lm') && prefs().lm !== false ? await Promise.all(man.lm.components.map(async (c) => ({ name: c.name, weight: c.weight, data: await get('pack/' + c.file) }))) : null;
     return {
       lm, spacer,
-      ortJs: await text('runtime/js'), wasm: await get('runtime/wasm'), gpu: m.runtime.variant === 'webgpu' && prefs().backend !== 'wasm',
+      ortJs: await text('runtime/js'), wasm: await get('runtime/wasm'), gpu: m.runtime.variant === 'webgpu' && useGpu(),
       models, P: JSON.parse(await text('pack/pipeline.json')), chars: JSON.parse(await text('pack/' + (man.models.recogniser.chars || 'recogniser_chars.json'))),
       S: spacer ? JSON.parse(await text('pack/spacer.json')) : null, threshold: man.models.spacer.threshold, manifest: man, spacerLength: spacer ? spacerLength(man) : null,
     };
   }
 
-  ME.RecogPack = { CODE, SOURCE, PARTS, REQUIRED, source, setSource, prefs, savePrefs, catalogue, contribution, variant, plan, install, installFiles, installed, hasPart, keptParts, load, remove, usable, sha256, spacerLength };
+  /* Safari's engine (Safari on a Mac, and every browser on an iPhone or iPad) does not give back the memory a worker's
+     WebGPU device held, even when the worker is closed: 1.2-1.4 GB that stays until the page is closed, and Safari
+     reloads a page that grows so (measured 29 November 2026). There the models run on WebAssembly unless WebGPU is
+     chosen in Settings (prefs.backend 'webgpu'), about twice as slow (9 s a side against 4.5) but given back. */
+  const webkit = () => {
+    const ua = navigator.userAgent || '';
+    if (/iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return true;
+    return /AppleWebKit/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(ua);
+  };
+  const useGpu = () => { const b = prefs().backend; return b === 'webgpu' || (b !== 'wasm' && !webkit()); };
+
+  ME.RecogPack = { CODE, SOURCE, PARTS, REQUIRED, webkit, useGpu, source, setSource, prefs, savePrefs, catalogue, contribution, variant, plan, install, installFiles, installed, hasPart, keptParts, load, remove, usable, sha256, spacerLength };
 })(window.ME);

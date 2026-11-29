@@ -1,7 +1,7 @@
 // The optional assists: recognised text brought in as proposed lines, never collated until accepted, with its error
 // rate measured on the corrected lines and a test of whether an AI source writes the text it remembers; NeighborNet
 // and coherence; and the edition in the shape of DTS 1.0.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 
 const PAGE = `<?xml version="1.0" encoding="UTF-8"?>
 <PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15">
@@ -216,4 +216,4 @@ const ALTO = `<?xml version="1.0" encoding="UTF-8"?>
   T.check('a TEI document for the work, and each block wrapped in dts:wrapper', dts.wellFormed && dts.wrapper.length === 2 && dts.wrapper.every((n) => n === 'https://w3id.org/api/dts#'), dts.names);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

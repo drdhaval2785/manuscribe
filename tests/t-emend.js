@@ -1,7 +1,7 @@
 // Emending where every witness is wrong: any word, or a stretch of several, chosen by Shift+click or by dragging,
 // given the editor's own text, typed with the typing schemes of a transcription; it reaches the edited text and the
 // apparatus as an emendation, passes the checks, and is taken back with Withdraw, as an accepted reading is.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 
 (async () => {
   const T = checks('Emending where the witnesses agree');
@@ -124,4 +124,4 @@ const { launch, sleep, checks } = require('./h');
   await page.evaluate(() => document.querySelector('.modal-foot .btn').click());
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

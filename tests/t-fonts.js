@@ -3,7 +3,7 @@
 // carried by the print page and the PDF, so that a PDF in Arabic, Japanese, Chinese, Korean, Tibetan or
 // hieroglyphs is text, with no pictures of words (the Chinese and Korean fonts, over 20 MB, come from GitHub when
 // jsDelivr will not serve them). Without the internet those last checks are skipped.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 
 (async () => {
@@ -66,6 +66,19 @@ const { LANGS, make, buildInPage } = require('./languages');
     return { faces: [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === 'Tiro Devanagari Sanskrit' && f.status === 'loaded').map((f) => f.style).sort().join(), check: document.fonts.check('16px "Tiro Devanagari Sanskrit"', 'धर्म'), first: getComputedStyle(line).fontFamily.split(',')[0].replace(/["']/g, '').trim(), kept: !!(kept && kept.bytes), licence: !!(t && /Open Font License/.test(t.licence)) };
   });
   T.check('Manuscribe’s font, Tiro, is fetched once and kept, upright and italic, with its licence, and the typing area is set in it', own.faces === 'italic,normal' && own.check && own.first === 'Tiro Devanagari Sanskrit' && own.kept && own.licence, own);
+  // a font is put into the shaping engine once, however many exports use it; one asked for apart is let go after
+  const shapers = await page.evaluate(async () => {
+    await ME.Shaper.load();
+    const t = await ME.Publish.font(), S = ME.Shaper;
+    const a = S.font(t.bytes), b = S.font(t.bytes);
+    const apart = S.font(t.bytes, { keep: false }), g = apart.shape('धर्म').length;
+    apart.destroy(); apart.destroy();
+    const again = S.font(t.bytes, { keep: false }), g2 = again.shape('धर्म').length; again.destroy();
+    a.destroy();                                         // a shared one is not let go
+    return { same: a === b, kept: a.kept, apart: !apart.kept && apart !== a, g, g2, stillShapes: a.shape('क्षेत्र').length > 0 };
+  });
+  T.check('a font goes into the shaping engine once, however many exports use it; one asked for apart is let go after, and a shared one never',
+    shapers.same && shapers.kept && shapers.apart && shapers.g > 0 && shapers.g2 === shapers.g && shapers.stillShapes, shapers);
   // a transcription's HTML page: Tiro in it where its text has Devanagari; no font, and nothing amiss, where it has none
   const pageFont = await page.evaluate(async () => {
     const make = async (line) => {
@@ -147,4 +160,4 @@ const { LANGS, make, buildInPage } = require('./languages');
   }
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

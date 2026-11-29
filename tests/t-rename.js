@@ -4,7 +4,7 @@
 // cell, the log of corrections, which still undoes and redoes, the base), nothing is aligned again and nothing goes to
 // review; the order of trust follows. A siglum that could not be told from another witness's text before or after
 // correction (C with ac after it) is refused.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('rename');
   const T = checks('Renaming a witness');
@@ -104,4 +104,4 @@ const { launch, sleep, checks } = require('./h');
 
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

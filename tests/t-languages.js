@@ -3,7 +3,7 @@
 // For each: the apparatus finds the variants and passes its checks, with lemmas of a word or two; the print page
 // lays itself out with every note on the page of its marker, right to left where the script is; the reader opens;
 // the TEI is well-formed; and where Export offers the direct PDF, its font has every letter.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 
 const LINES = 26;
@@ -64,4 +64,4 @@ const LINES = 26;
   console.log('  ' + rows.map((x) => x.code + ':' + x.tokens[0] + (x.pack ? '*' : '') + ':' + x.ms + 'ms').join(' '));
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

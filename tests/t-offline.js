@@ -4,7 +4,7 @@
 // newer version. The list of files the app keeps is up to date (tools/precache.mjs).
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const puppeteer = require('puppeteer-core');
-const { launch, sleep, checks, ROOT, WORK, CHROME, CHROME_ARGS, serve, stop, OTHER } = require('./h');
+const { launch, sleep, checks, ROOT, WORK, CHROME, CHROME_ARGS, serve, stop, OTHER, crashed } = require('./h');
 
 (async () => {
   const T = checks('Manuscribe from its website, as an app');
@@ -154,4 +154,4 @@ const { launch, sleep, checks, ROOT, WORK, CHROME, CHROME_ARGS, serve, stop, OTH
   T.done(fp);
   await b2.close();
   await stop(server);
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

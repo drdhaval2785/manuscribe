@@ -112,7 +112,9 @@ A few things come later, and are simply left out before:
 - **The letters recognition was unsure of**, marked in the lines it proposes: Chrome and Edge 105, Firefox 140, Safari
   17.2 (the CSS Custom Highlight API). Without it the lines are proposed all the same, unmarked.
 - **Recognition on the graphics card** (WebGPU: 1–3 s a side, against 5–10 s): Chrome and Edge 113, Firefox 141 on
-  Windows, Safari 26. Elsewhere the models run in WebAssembly.
+  Windows; Safari 26 only when chosen in Settings › Recognition, since Safari never gives back the memory WebGPU held
+  (about 1.3 GB, until the page is closed). Elsewhere the models run in WebAssembly, whose memory is given back two
+  minutes after reading.
 - **Installing it as an app:** Chrome and Edge; Safari 17 on macOS 14 Sonoma (File → Add to Dock); on an iPhone or iPad,
   Add to Home Screen. In Firefox Manuscribe offers no installing: it is used in a tab.
 - **Backups kept in a folder by themselves:** Chrome and Edge only.
@@ -1175,7 +1177,8 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   (about a sixth fewer wrong letters). Daṇḍas and digits it leaves to the recogniser, and the confidence shown for a
   letter is still the recogniser's own. The lines come in as proposed lines, as
   above: only into empty lines, to be read, corrected and accepted. A side takes 1–3 s where the browser has WebGPU,
-  5–10 s where it has not.
+  5–10 s where it has not. In Safari the models run on WebAssembly unless WebGPU is chosen in Settings › Recognition:
+  Safari does not give back the memory WebGPU held, and a long session would make it reload the page.
 - **The layout, looked at first.** Before a manuscript with nothing typed in it is first read, the sides of the two
   folios in its middle are looked at (their lines found, nothing read: 1–3 s with WebGPU), and the blocks the lines
   fall into tell whether it is written line after line, as a tripāṭha (a main text with commentary above and below)
@@ -1340,7 +1343,8 @@ the print page and PDF, the Markdown, the reader and the LaTeX.
 **Recognition** is about this browser, as Interface is: the recognition pack (see
 [Recognition in this browser](#recognition-in-this-browser)): the site the packs come from, the newest pack with the
 parts to install ticked, **Older models**, **Read a pack from a folder…**; whether to read with the language model; how
-the models run (WebGPU where the browser has it, else WebAssembly, or WebAssembly only); which letters the model was
+the models run (as suits the browser: WebGPU where it has it, but WebAssembly in Safari; WebGPU in Safari too; or
+WebAssembly only); which letters the model was
 unsure of are marked (a slider, from 0, none, to 100 %); and whether to be asked, for each manuscript, if its corrected
 lines may help train the models. At its foot, **About the pack** says what each part of the pack installed is.
 

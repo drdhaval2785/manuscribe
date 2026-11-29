@@ -33,10 +33,11 @@
     const tiro = embedded.some((f) => f.kind === 'tiro') ? await ME.Publish.font() : null;
     const files = embedded.map((f) => ({ f, bytes: f.kind === 'tiro' ? tiro && tiro.bytes : fromB64(f.data) })).filter((x) => x.bytes && isTrueType(x.bytes));
     if (!files.length) throw new Error('No font could be had for the text: connect to the internet once, and the fonts of its scripts are fetched and kept from then on');
-    const baseShaper = ME.Shaper.font(files[0].bytes);
+    const baseShaper = ME.Shaper.font(files[0].bytes, { keep: files[0].f.kind === 'tiro' });
     const doc = ME.PDFWriter.doc(files[0].bytes, { title: ed.title || 'Edition', author: ed.editor || '', subject: ME.Publish.citation(ed), lang: (list.map((x) => x.p && x.p.meta && x.p.meta.textLang).find(Boolean) || 'und').split('-')[0] }, baseShaper);
     const vector = files.map(({ f, bytes }, i) => {
-      const shaper = i === 0 ? baseShaper : ME.Shaper.font(bytes);
+      // (a font cut down to this edition's glyphs, not Tiro: a shaper of its own, let go after)
+      const shaper = i === 0 ? baseShaper : ME.Shaper.font(bytes, { keep: f.kind === 'tiro' });
       const index = i === 0 ? 0 : doc.addFont(bytes, shaper);
       return { family: f.name, kind: f.kind, shaper, index, font: index === 0 ? doc.font : ME.PDFWriter.readFont(bytes) };
     });
@@ -220,6 +221,8 @@
       return { blob, pages: pageEls.length, words: count, report: win.__paginated };
     } finally {
       if (!o.keep) frame.remove();
+      // the shapers of the fonts cut down to this edition's glyphs let go (whole fonts' are kept, and shared: Shaper)
+      for (const v of vector) if (v.shaper && v.shaper.destroy) v.shaper.destroy();
     }
   };
 

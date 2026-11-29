@@ -3,7 +3,7 @@
 // placed by the word just before them however long the text before is, and an addition before the first word of a
 // block is placed by the word after it; single-letter sigla are set close and kept on one line, and still expand to
 // their witnesses.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 
 (async () => {
   const T = checks('How a note reads');
@@ -39,4 +39,4 @@ const { launch, checks } = require('./h');
   T.check('single-letter sigla are set close, on one line; longer sigla keep their spaces', r.long === 'x ] C; y Ox1 Pa2' && /^α_F$/.test(r.expands), [r.long, r.expands]);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

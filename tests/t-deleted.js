@@ -1,7 +1,7 @@
 // Text deleted from the transcriptions after it was collated: it must not come back in what is shown or exported.
 // A layered edition, collated and corrected; the lines of two commentaries go, or one block of them; a witness that
 // cannot be read keeps its tables; and the Export dialog says when blocks have changed since they were collated.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('deleted');
   const T = checks('Deleted text stays deleted');
@@ -103,4 +103,4 @@ const { launch, sleep, checks } = require('./h');
   for (const [n, ok, x] of res) T.check(n, ok, x);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exit(1); });
+})().catch(crashed);

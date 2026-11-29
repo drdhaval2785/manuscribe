@@ -1,7 +1,7 @@
 // The methods of lining up witnesses: each keeps every token in order on hard random text, gives the same table twice,
 // and survives a very long block; changing method marks blocks out of date and leaves what the editor locked alone;
 // editions that never chose keep their tables.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 (async () => {
   const { browser, page } = await launch('engines');
@@ -279,4 +279,4 @@ const { LANGS, make, buildInPage } = require('./languages');
   for (const [n, ok, x] of res) T.check(n, ok, x);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exit(1); });
+})().catch(crashed);

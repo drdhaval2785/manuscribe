@@ -1,6 +1,6 @@
 // Collation and its correction: tokens back to their lines, a re-run is identical, exchange formats, locks that
 // survive random edits, and the editing operations with undo. Uses the owner's package if present.
-const { launch, checks, sampleProjects } = require('./h');
+const { launch, checks, sampleProjects, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('collate');
   const T = checks('Collation and correction');
@@ -91,4 +91,4 @@ const { launch, checks, sampleProjects } = require('./h');
   if (!res.sample) T.skip('the real block', 'the owner\'s package is not on this computer');
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exitCode = 1; });
+})().catch(crashed);

@@ -2,7 +2,7 @@
 // at the foot of every printed page (the print page, the PDF made from it, LaTeX) and in every other file (the text,
 // the TEI, the reader, a transcription's TEI and page), and on the screen. And for a book: only the text and its
 // apparatus, without the front page, the running head and the versions, chosen in Export.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 
 (async () => {
@@ -114,4 +114,4 @@ const { LANGS, make, buildInPage } = require('./languages');
     T.check('Export offers “For a book” for what is printed (PDF, LaTeX, text, the print page), not for TEI or an archive', ui.shown.pdf && ui.shown.latex && ui.shown.text && !ui.shown.tei && !ui.shown.archive, ui.shown);
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

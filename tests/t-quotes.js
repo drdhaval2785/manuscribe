@@ -1,7 +1,7 @@
 // Quotations marked in the witnesses (<quote>, with the work cited) reach the edition: each is a stretch of the
 // edited text, shown in a shade of blue on the print page (and so in its PDF), in the reader and in the LaTeX, and
 // indexed: in the order of the alphabet with its place and work, and under the works quoted; both as exports.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 const { LANGS, buildInPage } = require('./languages');
 (async () => {
   const { browser, page } = await launch('quotes');
@@ -58,4 +58,4 @@ const { LANGS, buildInPage } = require('./languages');
     T.check('both are in the indices text, and each is an export of its own', /Index of quotations\n/.test(out.indicesText) && /Quotations by work\n/.test(out.indicesText) && /^Index of quotations\nधर्मक्षेत्रे/m.test(out.exp1) && /Bhagavadgītā, Vyāsa\n  धर्मक्षेत्रे/.test(out.exp2) && out.labels.join('|') === 'Index of quotations|Quotations by cited work', { labels: out.labels, exp1: out.exp1.slice(0, 200) });
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

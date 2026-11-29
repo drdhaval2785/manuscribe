@@ -4,7 +4,7 @@
 // edition carry the versions at their foot, and those for a book neither the versions nor the front matter.
 // Skipped where neither xelatex nor tectonic is installed (macOS: brew install tectonic).
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
-const { launch, checks, WORK } = require('./h');
+const { launch, checks, WORK, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 
 const which = (cmd) => { const r = spawnSync(process.platform === 'win32' ? 'where' : 'which', [cmd], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.split('\n')[0].trim() : null; };
@@ -62,4 +62,4 @@ const which = (cmd) => { const r = spawnSync(process.platform === 'win32' ? 'whe
     }
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

@@ -2,7 +2,7 @@
 // Manuscribe, from witnesses to the print edition. Letters are compared as written; the print page lays itself out
 // in the browser, with every note on the page of its marker; and the browser's own PDF of it can be searched.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, WORK, OTHER, fileUrl } = require('./h');
+const { launch, sleep, checks, WORK, OTHER, fileUrl, crashed } = require('./h');
 
 const TEXTS = {
   ar: { check: 'قال', lang: 'ar', words: 'بسم الله الرحمن الرحيم الحمد لله رب العالمين قال الشيخ رحمه الله تعالى هذا كتاب في علم النحو والصرف وما يتعلق بهما من المسائل والفوائد'.split(' '), vary: (w) => w + 'ا' },
@@ -182,4 +182,4 @@ const TEXTS = {
   for (let k = 0; k < 2; k++) { await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-foot .btn')].pop(); if (b) b.click(); }); await sleep(200); }
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

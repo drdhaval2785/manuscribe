@@ -3,7 +3,7 @@
 // substitution as before correction) or the editor's (emended, supplied, excluded, regularised), and marks a word
 // unclear or sic; in the print edition and the HTML reader. With two witnesses nothing of this applies: the scribes'
 // own words are compared.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 const P = (id) => '<x-marker type="p-start" id="' + id + '"/>', END = '<x-marker type="p-end"/>';
 const lines = [
   P('v1') + 'धर्म <add place="above">युद्ध</add> क्षेत्रे' + END,
@@ -98,4 +98,4 @@ const lines = [
     T.check('with several witnesses the notes are in the apparatus too, each witness’s own', /राम \] adn\. in marg\. A: टिप्पणी; adn\. in marg\. B: टिप्पणी/.test(out.two.rows.v13.notes.join()) && out.two.rows.v14.notes.join() === 'हरि ] adn. ed.: see v. 12; adn. ed.: see v. 12', say([out.two.rows.v13, out.two.rows.v14]));
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

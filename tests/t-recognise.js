@@ -13,7 +13,7 @@
 // Site: MANUSCRIBE_RECOG_SITE, or ../../lexicon_manuscripts/manuscribe-models; fixtures as in t-recog-conformance.js.
 // Skipped where they are absent (the models are not in this repository; the fixtures hold manuscript pages).
 const fs = require('fs'), path = require('path'), http = require('http'), crypto = require('crypto');
-const { launch, sleep, checks, ROOT } = require('./h');
+const { launch, sleep, checks, ROOT, crashed } = require('./h');
 const { readPng } = require('./png');
 
 const T = checks('recognition in the app: pack, worker, proposed lines, consent');
@@ -155,6 +155,31 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       panel.pack === index.latest && panel.newest && panel.rows === 4 + (nLm ? 1 : 0) && panel.fixed.join() === 'runtime,segmenter,recogniser' && panel.button === 'Installed' && panel.total.includes((added.total / 1e6).toFixed(1) + ' MB'), panel);
     T.check('the older packs only when “Older models” is opened (' + (index.packs.length - 1) + ')', panel.olderClosed && panel.olderCards === index.packs.length - 1, panel);
     T.check('an optional part unticked in an installed pack is let go by the button', panel.untick === 'Install the parts ticked', panel);
+    // how the models run: WebGPU where the browser has it, but in Safari's engine WebAssembly unless WebGPU is chosen; a
+    // worker on WebAssembly alone is closed when idle, one on WebGPU kept
+    const backends = await page.evaluate(async () => {
+      const P = ME.RecogPack, RV = ME.RecogView, keep = P.prefs().backend, w = (ms) => new Promise((r) => setTimeout(r, ms));
+      const with_ = (b) => { P.savePrefs({ backend: b }); return P.useGpu(); };
+      const chrome = { auto: with_('auto'), webgpu: with_('webgpu'), wasm: with_('wasm') };
+      const ua = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgent');
+      Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15' });
+      const safari = { webkit: P.webkit(), auto: with_('auto'), webgpu: with_('webgpu'), wasm: with_('wasm') };
+      delete navigator.userAgent;
+      if (ua) Object.defineProperty(Navigator.prototype, 'userAgent', ua);
+      P.savePrefs({ backend: keep });
+      // the worker: a stand-in, closed when on WebAssembly alone and idle, kept when on WebGPU
+      const was = RV._worker, idleWas = RV.IDLE;
+      let closed = 0;
+      RV.IDLE = 100;
+      RV._worker = { gpu: false, api: { close: () => { closed++; } } }; RV.idle(); await w(250);
+      const wasmClosed = RV._worker === null && closed === 1;
+      RV._worker = { gpu: true, api: { close: () => { closed++; } } }; RV.idle(); await w(250);
+      const gpuKept = !!RV._worker && closed === 1;
+      RV._worker = was; RV.IDLE = idleWas;
+      return { chrome, safari, wasmClosed, gpuKept };
+    });
+    T.check('the models run on WebGPU where the browser has it, but in Safari on WebAssembly unless WebGPU is chosen in Settings; a worker on WebAssembly alone is closed when idle, one on WebGPU kept',
+      backends.chrome.auto && backends.chrome.webgpu && !backends.chrome.wasm && backends.safari.webkit && !backends.safari.auto && backends.safari.webgpu && !backends.safari.wasm && backends.wasmClosed && backends.gpuKept, backends);
     T.check('the panel puts its controls first (the pack, how the models run, the threshold, training) and what the pack is at its foot; the threshold of doubtful letters is a slider from 0 to 100 %',
       panel.layout && panel.layout.heads.join('|') === 'Recognition pack|Training the models|About the pack' && panel.layout.aboutLast && panel.layout.slider, panel.layout);
 
@@ -752,4 +777,4 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     server.close();
     T.done();
   }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

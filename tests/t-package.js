@@ -2,7 +2,7 @@
 // double-click, the app, the licence, the guide and a "Start here" sheet, and nothing else; small; and, unzipped,
 // it opens and runs.
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
-const { launch, sleep, checks, ROOT, WORK, fileUrl } = require('./h');
+const { launch, sleep, checks, ROOT, WORK, fileUrl, crashed } = require('./h');
 
 (async () => {
   const T = checks('The downloadable copy');
@@ -42,4 +42,4 @@ const { launch, sleep, checks, ROOT, WORK, fileUrl } = require('./h');
   T.check('unzipped, Manuscribe.html opens the app, of this version', /\/Manuscribe\/app\/index\.html$/.test(r.url) && r.version === version && r.start, r);
   T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

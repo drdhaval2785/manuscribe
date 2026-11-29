@@ -1,7 +1,7 @@
 // Two editors, each in a browser of their own, on one edition made here. They exchange packages and reconcile a
 // seeded conflict with nothing lost; then the same through a stand-in for GitHub, where a send that is behind is
 // refused and PDFs never travel; then a version is issued, and every output carries its version and date.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 const { start } = require('./mock-github');
 
 // in each page: a small tradition, its places, and deciding one of them
@@ -288,4 +288,4 @@ const SETUP = () => {
   T.done(A.page);
   if (B.page.errors.length) T.check('no page errors in B', false, B.page.errors.slice(0, 3));
   await A.browser.close(); await B.browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

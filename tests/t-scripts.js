@@ -4,7 +4,7 @@
 // published: the apparatus finds the variants and passes its checks, with lemmas of a word or two; the print page
 // lays itself out, every note on its page, right to left where the script is; the reader opens; the TEI is
 // well-formed. Whether a script is drawn depends on the fonts of the computer, which this does not test.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 const { makeFrom, buildInPage } = require('./languages');
 const { specs } = require('./scripts');
 
@@ -56,4 +56,4 @@ const LINES = 14;
   if (failed.length) console.log('  not yet: ' + failed.join(' '));
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

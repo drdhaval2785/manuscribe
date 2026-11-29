@@ -1,6 +1,6 @@
 // The optional tools, in the Collate step's Tools menu: each switched on in Settings, nothing computed until one is
 // chosen, and each part of the stemmatic workbench on its own.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 
 (async () => {
   const T = checks('The tools of Collate');
@@ -88,4 +88,4 @@ const { launch, sleep, checks } = require('./h');
   void id;
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

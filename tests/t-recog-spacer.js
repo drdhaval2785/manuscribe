@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { checks, ROOT } = require('./h');
+const { checks, ROOT, crashed } = require('./h');
 
 const T = checks('word spaces against the spacer reference');
 // the typed arrays of this realm, which ONNX Runtime's Tensor checks with instanceof
@@ -154,4 +154,4 @@ function decisions(units, p) {
     for (const t of ties) T.skip('spaced text of ' + t.id, 'differs at a genuine tie: a probability within 1e-5 of the threshold');
   }
   T.done();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

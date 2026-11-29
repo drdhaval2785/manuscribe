@@ -1,7 +1,7 @@
 // How much each screen shows at the Simple level, held to the targets of the usability roadmap; and a walk from
 // witnesses to an exported edition that follows only what the screen says to do next.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, WORK } = require('./h');
+const { launch, sleep, checks, WORK, crashed } = require('./h');
 
 // visible controls under a selector, leaving out the rows of tables (one per block or witness)
 const COUNT = (sel) => {
@@ -85,4 +85,4 @@ const COUNT = (sel) => {
   await page.evaluate(() => document.querySelector('.modal-foot .btn').click());
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

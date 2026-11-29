@@ -2,7 +2,7 @@
 // text from OCR, not yet read), shown by the Folio tab's bars, and said by every export: the TEI (<pb level="#proof2"/>,
 // level="#ocr", the states in the header), the HTML page, the Markdown, the conspectus of an edition in its formats. A
 // file imported with folio sides that say nothing asks what state to give them.
-const { launch, checks, sleep } = require('./h');
+const { launch, checks, sleep, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 (async () => {
   const { browser, page } = await launch('proof');
@@ -180,4 +180,4 @@ const { LANGS, make, buildInPage } = require('./languages');
     T.check('an edition’s conspectus says how far each witness is proofread, or that it is from OCR and not yet read, in the print page and the reader; nothing when no state is given', JSON.stringify(ed.rows) === JSON.stringify(ed.want) && ed.print && ed.reader && ed.none === '', ed);
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

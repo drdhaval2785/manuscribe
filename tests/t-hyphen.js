@@ -1,6 +1,6 @@
 // A word of an Indian script longer than a line: broken between akṣaras with a hyphen, never inside a cluster, and
 // never into the margin; on the print page and in the PDF. Words in other scripts do not overflow either.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 const { LANGS, buildInPage } = require('./languages');
 const long = 'इतिश्रीस्वच्छातुच्छमहेच्छश्रीवृहत्खरतरगच्छाधिराजश्रीजिनराजसूरिपट्टालंकारश्रीपूज्यश्रीजिनभद्रसूरींद्रसंतानीयश्रीजिनमाणिक्यसूरिपट्टालंकारश्रीमत्कीर्तिरत्नसूरिशाखायां';
 const words = 'धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः मामकाः पाण्डवाश्चैव किमकुर्वत सञ्जय';
@@ -57,4 +57,4 @@ const words = 'धर्मक्षेत्रे कुरुक्षेत�
     for (const [n, ok, x] of res) T.check(n, ok, x);
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

@@ -3,7 +3,7 @@
 // the dialog is saved, and remembered. The reader page, opened as a file on a phone, with and without a script running,
 // and for an edition of one witness.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, WORK, exportVia } = require('./h');
+const { launch, sleep, checks, WORK, exportVia, crashed } = require('./h');
 
 (async () => {
   const T = checks('One Export');
@@ -220,4 +220,4 @@ const { launch, sleep, checks, WORK, exportVia } = require('./h');
   if (tab) await tab.close().catch(() => {});
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

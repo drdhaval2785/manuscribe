@@ -1,7 +1,7 @@
 // A layered edition: a base and commentaries on it, nested, told apart and linked by their IDs alone (b2.47,
 // c2.47-1, ca2.47-1-1). The layers are found in the witnesses, named, abbreviated and ordered in a register; each is
 // a work collated on its own, whatever part of the page it is written in; and the IDs are checked.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 
 (async () => {
   const T = checks('Layers by their IDs');
@@ -270,6 +270,6 @@ const { launch, sleep, checks } = require('./h');
   T.check('and three letters are told to be too many, as for a commentary', baseAbbr.long.length === 1 && /one or two letters/.test(baseAbbr.long[0]), baseAbbr.long);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);
 
 function ME_ALL() { return '*layers'; }

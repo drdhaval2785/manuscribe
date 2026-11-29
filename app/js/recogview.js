@@ -174,8 +174,9 @@
     ctx.fillRect(0, 0, w, h);
     await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale, rotation: turn, offsetX: -x0, offsetY: -y0 }) }).promise;
     const img = ctx.getImageData(0, 0, w, h);
-    // let go at once of the canvas (Safari keeps a canvas's memory until it is emptied)
+    // let go at once of the canvas (Safari keeps a canvas's memory until it is emptied), and of what pdf.js decoded
     c.width = 0; c.height = 0;
+    ME.PdfView.release(page);
     return { data: new Uint8Array(img.data.buffer), width: w, height: h, channels: 4, render: { scale, rotation, rect, vw: vp.width, vh: vp.height } };
   }
 
@@ -217,18 +218,26 @@
     RV._worker = null;
     const bundle = await Pack().load();
     const api = ME.RecogWorker.start(bundle);
-    const entry = { api, pack: m.pack, date: m.date, P: bundle.P, lm: !!bundle.lm, spacer: !!bundle.spacer };
+    const entry = { api, pack: m.pack, date: m.date, P: bundle.P, lm: !!bundle.lm, spacer: !!bundle.spacer, gpu: !!bundle.gpu };
     try { await api.ready; } catch (err) { api.close(); throw err; }
     RV._worker = entry;
     return entry;
   }
-  /* The worker is kept for the page's life, never closed when idle or when reading is stopped: in WebKit (Safari),
-     closing a worker does not give back the memory its WebGPU device held. Measured 24 November 2026 with macOS's
-     footprint: one worker kept, a side read again and again held 0.7-1.4 GB in the page and 1.4 GB in the GPU
-     process, steady; a new worker for each side added 0.7 and 1.3 GB a side (6.4 and 7.9 GB after six), and Safari
-     reloads a page that grows so. A new worker is started only for a new pack or another way of running the models
-     (RV.stop, from Settings). */
-  function idle() { /* kept: see above */ }
+  /* A worker running on WebGPU is kept for the page's life, never closed when idle or when reading is stopped: in
+     WebKit (Safari), closing a worker does not give back the memory its WebGPU device held. Measured 24 November 2026
+     with macOS's footprint: one worker kept, a side read again and again held 0.7-1.4 GB in the page and 1.4 GB in the
+     GPU process, steady; a new worker for each side added 0.7 and 1.3 GB a side (6.4 and 7.9 GB after six), and Safari
+     reloads a page that grows so. A worker on WebAssembly alone gives its memory back when closed (29 November 2026:
+     +28 to +133 MB after reading, against +609 to +720 MB kept), so it is closed two minutes after it was last used
+     (RV.IDLE); a new worker is started for a new pack or another way of running the models (RV.stop, from Settings). */
+  RV.IDLE = 2 * 60 * 1000;
+  function idle() {
+    const w = RV._worker;
+    if (!w || w.gpu) return;
+    clearTimeout(w.idle);
+    w.idle = setTimeout(() => { if (RV._worker === w && !RV.bg) RV.stop(); }, RV.IDLE);
+  }
+  RV.idle = idle;
   RV.stop = () => { if (RV._worker) { RV._worker.api.close(); RV._worker = null; } };
 
   /* ---------- placing what was read ---------- */
@@ -1136,9 +1145,12 @@
           if (second.length) Pack().installFiles(first.concat(second), progress).then(done, fail);
         }
       };
-      const backend = U.el('select', { 'aria-label': 'How the models run', onchange: () => { Pack().savePrefs({ backend: backend.value }); RV.stop(); } },
-        U.el('option', { value: 'auto', selected: prefs.backend !== 'wasm' }, 'WebGPU where this browser has it (faster), else WebAssembly'),
-        U.el('option', { value: 'wasm', selected: prefs.backend === 'wasm' }, 'WebAssembly only'));
+      // the way the models run: WebGPU where the browser has it, except Safari's engine, where WebAssembly unless chosen
+      const bk = prefs.backend === 'webgpu' || prefs.backend === 'wasm' ? prefs.backend : 'auto';
+      const backend = U.el('select', { 'aria-label': 'How the models run', 'data-recog': 'backend', onchange: () => { Pack().savePrefs({ backend: backend.value }); RV.stop(); } },
+        U.el('option', { value: 'auto', selected: bk === 'auto' }, Pack().webkit() ? 'WebAssembly, as Safari is best served (WebGPU holds memory Safari never gives back)' : 'WebGPU where this browser has it (faster), else WebAssembly'),
+        U.el('option', { value: 'webgpu', selected: bk === 'webgpu' }, 'WebGPU where this browser has it, in Safari too (twice as fast there, but about 1.3 GB held until the page is closed)'),
+        U.el('option', { value: 'wasm', selected: bk === 'wasm' }, 'WebAssembly only (slower; its memory is given back two minutes after reading)'));
       const dv = ME.HTR ? ME.HTR.doubtBelow() : 70;
       const dSay = (v) => (v > 0 ? 'under ' + v + ' %' : 'none marked');
       const dOut = U.el('output', { 'data-recog': 'doubt-value' }, dSay(dv));

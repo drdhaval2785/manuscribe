@@ -5,7 +5,7 @@
 // kept only in the browser brings a reminder, which offers the folder where the browser has one, a backup file where
 // it has not, and can be put off. (The private folder cannot be had from a page opened from a file: that part runs
 // on the app served by a local web server.)
-const { launch, sleep, checks, serve, stop } = require('./h');
+const { launch, sleep, checks, serve, stop, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 
 (async () => {
@@ -143,4 +143,4 @@ const { LANGS, make, buildInPage } = require('./languages');
   T.check('the reminder goes by itself after ten seconds when let be, and stays while the pointer is on it', rm.gone && rm.held, rm);
   T.done(page);
   } finally { await browser.close(); if (server) await stop(server); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

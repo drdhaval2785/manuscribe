@@ -1,6 +1,6 @@
 // Transcriptions: XML out and back in gives the same lines, in every layout; each folio side's own number of lines,
 // block by block, written and read back; folio and page numbering.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('xml');
   const T = checks('XML round trip and numbering');
@@ -100,4 +100,4 @@ const { launch, checks } = require('./h');
   T.check('a file without <lb/>: each carriage return is a line, an empty one too, within a side and at its end (one, —, three, — on 1r), blank lines before its first line being layout (two on 1v), and exported and read back the project is the same', r.blank.r.join('|') === 'one||three|' && r.blank.v.join('|') === 'two' && r.blank.same, r.blank);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exitCode = 1; });
+})().catch(crashed);

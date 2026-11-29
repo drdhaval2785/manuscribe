@@ -4,7 +4,7 @@
 // and the page is kept away from the screen's edges, where a phone's own gestures start;
 // after it, the typing area is back as it was.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, ROOT } = require('./h');
+const { launch, sleep, checks, ROOT, crashed } = require('./h');
 
 (async () => {
   const T = checks('Calibration in one pane');
@@ -106,4 +106,4 @@ const { launch, sleep, checks, ROOT } = require('./h');
   T.check('afterwards the typing area is back as it was', after.editor.shown && Math.abs(after.pdf.h - before.pdf.h) < 3 && Math.abs(after.editor.w - before.editor.w) < 3 && Math.abs(after.canvas - before.canvas) < 3, { before, after });
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

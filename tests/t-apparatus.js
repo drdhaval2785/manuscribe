@@ -1,6 +1,6 @@
 // Decisions and the apparatus: faulty entries are caught; decisions never move silently when a witness is
 // re-transcribed; each witness reads back from the TEI; the proposed text by majority and trust.
-const { launch, checks, sampleProjects } = require('./h');
+const { launch, checks, sampleProjects, crashed } = require('./h');
 (async () => {
   const projects = sampleProjects();
   const T = checks('Decisions and apparatus');
@@ -91,4 +91,4 @@ const { launch, checks, sampleProjects } = require('./h');
   for (const [n, ok, x] of res) T.check(n, ok, x);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exitCode = 1; });
+})().catch(crashed);

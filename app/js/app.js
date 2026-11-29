@@ -166,6 +166,7 @@
   App.showStart = async function () {
     if (App.project) App.flush();
     App.project = null;
+    if (ME.CollateView && ME.CollateView.freeScans) ME.CollateView.freeScans();
     document.body.classList.add('no-project');
     ME.Edition.current = null;
     $('edition-view').hidden = true;
@@ -519,6 +520,9 @@
     const p = Model.upgrade(raw);
     App.project = p;
     App.fileHandle = null;
+    // the page sizes are this PDF's, not the last project's (a page laid out with another's size was not drawn again)
+    App.pageSizes = {};
+    if (ME.CollateView && ME.CollateView.freeScans) ME.CollateView.freeScans();
     TEI.setUnanchored(p.settings.noAnchorIds);
     ME.Features.setContext([p.meta.textLang || 'sa-Latn']);
     screenFonts(textOfPages(p, 60000));

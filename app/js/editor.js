@@ -536,18 +536,35 @@
 
   /* ---------- undo / redo (per folio side) ---------- */
 
-  const undoStacks = new Map();
+  /* A folio side's steps, each a copy of the side as one string. Kept for the project and side they belong to (a step
+     of one project's 1r is never undone into another's), for the sides used last (UNDO_SIDES), and within a whole
+     size (UNDO_CHARS), the oldest steps of the sides used longest ago going first: every step of every side ever
+     edited was kept before, 300 a side, until a long session made Safari reload the page. */
+  const UNDO_SIDES = 12, UNDO_CHARS = 10e6;
+  const undoStacks = new Map();     // project id \0 label -> {undo, redo}, the side used last at the end
   let lastKind = null, lastTime = 0, lastLine = null;
   function stacks() {
-    const k = Editor.entry.label;
-    if (!undoStacks.has(k)) undoStacks.set(k, { undo: [], redo: [] });
-    return undoStacks.get(k);
+    const k = (Editor.project && Editor.project.id) + '\u0000' + Editor.entry.label;
+    let s = undoStacks.get(k);
+    if (s) undoStacks.delete(k); else s = { undo: [], redo: [] };
+    undoStacks.set(k, s);
+    while (undoStacks.size > UNDO_SIDES) undoStacks.delete(undoStacks.keys().next().value);
+    return s;
   }
+  function trimUndo() {
+    let total = 0;
+    for (const s of undoStacks.values()) for (const x of s.undo.concat(s.redo)) total += x.data.length;
+    for (const s of undoStacks.values()) {
+      while (total > UNDO_CHARS && s.undo.length) total -= s.undo.shift().data.length;
+      if (total <= UNDO_CHARS) break;
+    }
+  }
+  Editor.undoSize = () => { let n = 0, chars = 0; for (const s of undoStacks.values()) for (const x of s.undo.concat(s.redo)) { n++; chars += x.data.length; } return { sides: undoStacks.size, steps: n, chars }; };
   function snapshot() {
     const pg = Model.page(Editor.project, Editor.entry.label);
     const line = activeLine();
     return {
-      boxes: U.clone(pg.boxes), lines: pg.lines ? U.clone(pg.lines) : null, lb: pg.lb ? U.clone(pg.lb) : null,
+      data: JSON.stringify({ boxes: pg.boxes, lines: pg.lines || null, lb: pg.lb || null }),
       caret: line ? Object.assign(posOf(line), { offset: isM(line) ? 'end' : Editor.caretOffset(line) || 0 }) : null,
     };
   }
@@ -561,15 +578,17 @@
     s.undo.push(snapshot());
     if (s.undo.length > 300) s.undo.shift();
     s.redo = [];
+    trimUndo();
     lastKind = kind;
     lastTime = now;
   };
   function restore(snap) {
     const pg = Model.page(Editor.project, Editor.entry.label);
-    pg.boxes = U.clone(snap.boxes);
-    const linesChanged = JSON.stringify(pg.lines || null) !== JSON.stringify(snap.lines);
-    if (snap.lines) pg.lines = U.clone(snap.lines); else delete pg.lines;
-    if (snap.lb) pg.lb = U.clone(snap.lb); else delete pg.lb;
+    const d = JSON.parse(snap.data);
+    pg.boxes = d.boxes;
+    const linesChanged = JSON.stringify(pg.lines || null) !== JSON.stringify(d.lines);
+    if (d.lines) pg.lines = d.lines; else delete pg.lines;
+    if (d.lb) pg.lb = d.lb; else delete pg.lb;
     if (linesChanged) hook('onRerender', snap.caret);
     else {
       Editor.refreshAll();

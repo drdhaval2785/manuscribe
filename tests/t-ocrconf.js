@@ -2,7 +2,7 @@
 // or the one under the mouse, in a line the recogniser proposed and nobody has changed: its least sure letter in whole
 // per cent (e.pcts), marked where it is under the threshold of the doubtful letters; only in tenths (60–69 %) for a
 // line read before the exact figure was kept (e.confs alone); nothing in a line edited, accepted, or typed by hand.
-const { launch, checks, sleep } = require('./h');
+const { launch, checks, sleep, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('ocrconf');
   const T = checks('Confidence of the akṣara at the cursor (status bar)');
@@ -95,4 +95,4 @@ const { launch, checks, sleep } = require('./h');
     T.check('nothing in a line typed by hand, a proposed line once edited, or one accepted', typed.hidden && edited.hidden && accepted.hidden, { typed, edited, accepted });
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

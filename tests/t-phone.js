@@ -12,7 +12,7 @@
 // open (the window kept, or shrunk for it) the scan keeps three lines and the typing area three strips; on a
 // computer the arrows are not shown. Uses linear.pdf.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, ROOT, ENGINE } = require('./h');
+const { launch, sleep, checks, ROOT, ENGINE, crashed } = require('./h');
 (async () => {
   const T = checks('Typing on a phone');
   const pdf = path.join(ROOT, 'linear.pdf');
@@ -267,4 +267,4 @@ const { launch, sleep, checks, ROOT, ENGINE } = require('./h');
     T.check('on a computer the arrows are not shown, and everything is back where it was: the status bar with its controls, the scan’s toolbar with its zoom and View menu, no line atop the typing area', !wide.narrow && wide.up === 'none' && wide.status && wide.head && wide.tools && wide.menu, wide);
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

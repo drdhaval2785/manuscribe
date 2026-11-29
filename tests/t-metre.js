@@ -1,5 +1,5 @@
 // Metre: known verses are recognised; a seeded set of faults is flagged where it was made.
-const { launch, checks } = require('./h');
+const { launch, checks, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('metre');
   const T = checks('Metre');
@@ -79,4 +79,4 @@ const { launch, checks } = require('./h');
   for (const [n, ok, x] of res) T.check(n, ok, x);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.message); process.exitCode = 1; });
+})().catch(crashed);

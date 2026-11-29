@@ -1,7 +1,7 @@
 // The table window of a block, at the Simple level: a place shows its readings, Accept and Emend… and folds the
 // rest under More; the blocks of a work are gone through without closing the window; and, at Full, the tools of the
 // letter view are in two groups.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 
 (async () => {
   const T = checks('Editing a block');
@@ -150,4 +150,4 @@ const { launch, sleep, checks } = require('./h');
   T.check('and ↺ puts back the abbreviation of the set', back.had && back.now === 'om.', back);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

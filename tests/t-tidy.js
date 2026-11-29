@@ -2,7 +2,7 @@
 // project file, an XML transcription and an edition package; a top bar of a few controls; the PDF's view in a menu;
 // and the Manuscript tab in folds.
 const fs = require('fs'), path = require('path');
-const { launch, sleep, checks, WORK, SAMPLE } = require('./h');
+const { launch, sleep, checks, WORK, SAMPLE, crashed } = require('./h');
 
 (async () => {
   const T = checks('A lighter start and transcription screen');
@@ -72,6 +72,29 @@ const { launch, sleep, checks, WORK, SAMPLE } = require('./h');
   });
   T.check('tags look as described: the Tag tab’s legend in the tags’ own colours, a highlighted vowel sign without a margin that would break its akṣara, a corrected lone sign on a blank base',
     looks.hiSigns && looks.hiMargin === '0px' && looks.corr === 'a0' && looks.n > 5 && looks.del === looks.delOnLine && looks.hiLegend === 'rgb(192, 50, 31)', looks);
+  // undo belongs to its project and side: a step of project A's 1r is not undone into project B's 1r; and only the
+  // sides used last keep their steps
+  const undo = await page.evaluate(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms));
+    const mk = async (title) => {
+      const p = ME.Model.upgrade(ME.Model.newProject({ meta: { title, siglum: title[0] }, layoutType: 'linear', lines: { main: 2 }, folios: { sidesPerPage: 1 } }));
+      p.pdf = { name: 'x.pdf', pages: 14 }; p.pages = {};
+      for (const e of ME.Model.entries(p)) p.pages[e.label] = { boxes: { main: ['text of ' + title + ' ' + e.label, ''] } };
+      await ME.Store.putProject(p); return p;
+    };
+    const A = await mk('Alpha'), B = await mk('Beta');
+    await ME.App.open(A.id); await w(300);
+    const first = ME.App.entries[0].label;
+    ME.Editor.capture('edit'); ME.App.project.pages[first].boxes.main[0] = 'changed in Alpha';
+    await ME.App.open(B.id); await w(300);
+    ME.Editor.undo(); await w(100);
+    const bText = ME.App.project.pages[first].boxes.main[0];
+    // a step on each of 14 sides of B
+    for (let k = 0; k < ME.App.entries.length; k++) { ME.App.go(k); await w(30); ME.Editor.capture('edit'); }
+    return { bText, want: 'text of Beta ' + first, size: ME.Editor.undoSize ? ME.Editor.undoSize() : {} };
+  });
+  T.check('undo belongs to its project: a step taken in one project’s 1r is not undone into another’s; only the twelve sides used last keep their steps',
+    undo.bText === undo.want && undo.size.sides === 12 && undo.size.steps === 12, undo);
   // a long transcription's HTML page: its script before the folios, each folio sized as soon as it is read, the lines of
   // a folio measured only as it comes near, and folios far off not drawn until then
   const big = await page.evaluate(async () => {
@@ -113,4 +136,4 @@ const { launch, sleep, checks, WORK, SAMPLE } = require('./h');
   } else T.skip('Open… with an edition package', 'the owner’s package is not on this computer');
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

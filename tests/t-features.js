@@ -1,6 +1,6 @@
 // What is shown: the Simple level by default, the Full level, a tool switched on its own, and the South Asian pack
 // switched on by the language of the witnesses or by hand. Nothing shown or hidden changes the edition itself.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 
 (async () => {
   const T = checks('What is shown');
@@ -179,4 +179,4 @@ const { launch, sleep, checks } = require('./h');
   T.check('the edition package is the same whatever is shown', same);
   T.done(page);
   await browser.close();
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

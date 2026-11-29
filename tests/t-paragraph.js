@@ -1,7 +1,7 @@
 // <p> and <lg> on what is selected: the tag opens where the selection starts and closes where it ends, within a line,
 // over several lines (selected with the mouse), and over several folios (from a start marked with "."). With nothing
 // selected only the start is put in.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('paragraph');
   const T = checks('A tag on what is selected');
@@ -94,4 +94,4 @@ const { launch, sleep, checks } = require('./h');
     T.check('with nothing selected, only the start is put in, as before', line(pages, 1, 3) === 'yz' + S('a4') + '0123451', line(pages, 1, 3));
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

@@ -62,6 +62,18 @@ async function appUrl() {
 // level: how much Manuscribe shows. The tests see everything ('full') unless they ask for the default, 'simple'.
 // opts: level (the interface level the app starts at), fonts, touch (a test of the phone: in Firefox and WebKit
 // the browser is then a touch screen from the start, which Chrome gets from setViewport's isMobile and hasTouch)
+/* A test that crashes must not leave its browser open: Node waits for an open browser for ever, so the file never
+   ended (run.js kills it only at its time limit, 300 s, and a file run by itself hung). Every test ends with
+   .catch(crashed): the error is said as a FAIL, the browsers the file launched are closed, and the process ends. */
+const launched = new Set();
+function crashed(e) {
+  console.log('  FAIL crashed :: ' + ((e && e.stack) || e));
+  process.exitCode = 1;
+  const end = () => process.exit(1);
+  setTimeout(end, 5000);
+  Promise.all([...launched].map((b) => Promise.resolve().then(() => b.close()).catch(() => {}))).then(() => setTimeout(end, 100));
+}
+
 async function launch(name, opts) {
   const level = (opts && opts.level) || 'full';
   const dir = path.join(WORK, 'profile-' + name);
@@ -75,6 +87,7 @@ async function launch(name, opts) {
       try { b = await go(); } catch (e) { if (!/Timed out|WS endpoint/i.test(e.message)) throw e; console.log('  (the browser was slow to start; trying once more)'); b = await go(); }
       return { browser: b, page: await b.newPage() };
     })();
+  launched.add(browser);
   page.errors = [];
   // a font the tests do not give (see fontsFor) is not an error of the page
   page.on('console', (m) => { if (m.type() === 'error' && !(/Failed to load resource/.test(m.text()) && /cdn\.jsdelivr\.net|raw\.githubusercontent\.com/.test((m.location() || {}).url || ''))) page.errors.push(m.text()); });
@@ -198,4 +211,4 @@ async function audit(page, allow) {
   }, allow || []);
 }
 
-module.exports = { audit, exportVia, launch, sleep, checks, importSample, sampleProjects, ROOT, WORK, SAMPLE, CHROME, serve, stop, fileUrl, CHROME_ARGS, ENGINE: ENGINE.ENGINE, OTHER: ENGINE.OTHER };
+module.exports = { audit, crashed, exportVia, launch, sleep, checks, importSample, sampleProjects, ROOT, WORK, SAMPLE, CHROME, serve, stop, fileUrl, CHROME_ARGS, ENGINE: ENGINE.ENGINE, OTHER: ENGINE.OTHER };

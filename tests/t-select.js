@@ -3,7 +3,7 @@
 // anchor kept on the folio before; a tag then runs over both). A paragraph, verse or quotation marker falling inside
 // a tag cuts the tag in two, after a question; at the edge of a tag it goes just outside it. A marker inside an
 // addition cuts the addition in two at export, so that the verse begins where the scribe began it, in the margin.
-const { launch, sleep, checks } = require('./h');
+const { launch, sleep, checks, crashed } = require('./h');
 (async () => {
   const { browser, page } = await launch('select');
   const T = checks('A selection that runs on');
@@ -142,4 +142,4 @@ const { launch, sleep, checks } = require('./h');
     T.check('Shift+↓ on the last line goes on to the first line of the next folio', down.idx === 1 && down.f && down.f.label === lab[1] && down.f.i === 0, down);
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

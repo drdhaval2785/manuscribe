@@ -6,7 +6,7 @@
 // words beside them; no page that scrolls sideways; wide tables with the column that names the row in view; calibration by touch: a finger
 // draws, two fingers pinch to zoom. On a tablet held upright (820 ×
 // 1180) the folio keeps the project's sizes and the tags are in the same panel. On a computer, nothing of this.
-const { launch, sleep, checks, audit } = require('./h');
+const { launch, sleep, checks, audit, crashed } = require('./h');
 const { LANGS, make, buildInPage } = require('./languages');
 
 // a scan, drawn here: a leaf with eight lines of "text", as a one-page PDF
@@ -346,4 +346,4 @@ function scanPdf() {
     await page.evaluate(() => ME.Features.save({ level: 'simple' }));
     T.done(page);
   } finally { await browser.close(); }
-})().catch((e) => { console.log('  FAIL crashed :: ' + e.stack); process.exitCode = 1; });
+})().catch(crashed);

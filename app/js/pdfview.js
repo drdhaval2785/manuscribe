@@ -189,6 +189,7 @@
   PdfView.unload = function () {
     if (PdfView.doc) { try { PdfView.doc.destroy(); } catch (e) { /* ignore */ } }
     PdfView.doc = null;
+    PdfView._livePage = null;
     dropCache();
   };
 
@@ -260,10 +261,26 @@
     canvas.style.top = y0 + 'px';
     await page.render({ canvasContext: canvas.getContext('2d'), viewport: page.getViewport({ scale: scale * dpr, rotation: PdfView.turn(page, PdfView.rotation), offsetX: -x0 * dpr, offsetY: -y0 * dpr }) }).promise;
     const out = { canvas, w: vp.width, h: vp.height, x0, y0, rw, rh, region: reg };
+    PdfView.release(page);                       // (a page drawn ahead, or one left meanwhile)
     PdfView.cache.set(key, out);
-    while (PdfView.cache.size > cachePages()) { const k = PdfView.cache.keys().next().value; const v = PdfView.cache.get(k); PdfView.cache.delete(k); free(v); }
+    // kept within a count and within a budget of pixels (a page drawn zoomed in eight times is as much as a dozen at
+    // its size: measured in WebKit, five zoom levels kept were 107 MP, +674 MB), the one drawn longest ago going first
+    const budget = 1.25 * maxPixels();
+    const pixels = () => { let s = 0; for (const v of PdfView.cache.values()) s += v.canvas.width * v.canvas.height; return s; };
+    while (PdfView.cache.size > 1 && (PdfView.cache.size > cachePages() || pixels() > budget)) { const k = PdfView.cache.keys().next().value; const v = PdfView.cache.get(k); PdfView.cache.delete(k); free(v); }
     return out;
   }
+  /* pdf.js keeps what it decoded of a page (its scan, as an image; in Safari an ImageBitmap in the GPU process) for the
+     life of the document, unless the page is cleaned: 4-8 MB a folio side, never given back, until a long session made
+     Safari reload the page (measured in WebKit, 29 November 2026: +258 MB over 60 sides of linear.pdf's scan, +471 MB
+     of tripatha.pdf's, and flat with this). So a page is cleaned once it is drawn, unless it is the one shown, which is
+     kept for zooming and cleaned when another is shown; what was drawn of it stays in the canvases. */
+  PdfView.release = function (page) {
+    if (!page || !page.cleanup) return;
+    const shown = PdfView.entry && PdfView.entry.pdfPage;
+    if (page.pageNumber === shown) return;
+    try { page.cleanup(); } catch (e) { /* a render of it still going: pdf.js cleans it after */ }
+  };
   // a canvas no longer shown gives its memory back at once, not when the garbage collector gets to it
   function free(v) { if (v && v.canvas && !v.canvas.isConnected) { v.canvas.width = 0; v.canvas.height = 0; } }
   function dropCache() { for (const v of PdfView.cache.values()) free(v); PdfView.cache.clear(); }
@@ -280,6 +297,9 @@
     PdfView.showEmpty('');
     const seq = ++PdfView.renderSeq;
     const page = await PdfView.doc.getPage(entry.pdfPage);
+    // the page shown before this one is let go of (release)
+    if (PdfView._livePage && PdfView._livePage !== entry.pdfPage) PdfView.doc.getPage(PdfView._livePage).then(PdfView.release, () => {});
+    PdfView._livePage = entry.pdfPage;
     const vp1 = page.getViewport({ scale: 1, rotation: PdfView.turn(page, PdfView.rotation) });
     const region = visibleRegion();
     // while calibrating on a touch screen the page is kept away from the screen's edges, where a finger put down
@@ -341,6 +361,7 @@
       const x = Math.max(0, lx + lw * 0.15), y = Math.max(0, ly + lh * 0.15);
       ctx.drawImage(canvas, x, y, Math.min(lw * 0.7, canvas.width - x), Math.min(lh * 0.7, canvas.height - y), 0, 0, S, S);
       const d = ctx.getImageData(0, 0, S, S).data;
+      t.width = 0; t.height = 0;                 // (Safari keeps a canvas's memory until it is emptied)
       const px = [];
       for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2], 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]]);
       px.sort((a, b) => a[3] - b[3]);
@@ -376,6 +397,7 @@
       await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale, rotation: turn, offsetX: -x0, offsetY: -y0 }) }).promise;
       const r = PdfView.leafIn(c, region, info);
       c.width = 0; c.height = 0;
+      PdfView.release(page);
       return r;
     } catch (e) { return null; }
   };
@@ -393,6 +415,7 @@
       const ctx = t.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(canvas, 0, 0, W, H);
       const d = ctx.getImageData(0, 0, W, H).data;
+      t.width = 0; t.height = 0;                 // (Safari keeps a canvas's memory until it is emptied)
       const px = (x, y) => { const k = (y * W + x) * 4; return [d[k], d[k + 1], d[k + 2]]; };
       const border = [];
       for (let x = 0; x < W; x += 2) border.push(px(x, 1), px(x, H - 2));
