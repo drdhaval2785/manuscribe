@@ -130,7 +130,8 @@ A few things come later, and are simply left out before:
 - choose the manuscript PDF (and, optionally, an XML transcription you already have);
 - give the title of the text and the siglum of this witness;
 - choose the language of the text and the script you will type in (the manuscript's own, or Latin for a
-  transliteration such as IAST): Manuscribe fetches only the font that script needs;
+  transliteration such as IAST): Manuscribe fetches only the font that script needs. Every language of ISO 639 is in
+  the list, Sanskrit first and chosen; a language not in it is given by its code;
 - pick the layout, and the usual number of lines in each block of a folio side, and of letters (akṣaras) in a
   line: a rough figure, for the scan to follow the letter you type; Manuscribe learns the real one from your lines;
 - say which folio the first PDF page shows, and whether each PDF page shows one or two folio sides;
@@ -616,7 +617,9 @@ change, and every normalised letter knows its place in the manuscript.
   edition of a text in a language other than Sanskrit, Prakrit or Gujarati is offered it.
 - **The language of a witness** is set in the Manuscript tab as a language tag: `sa-Latn` for Sanskrit in IAST,
   `sa-Deva` in Devanagari, `ar` for Arabic, `ja` for Japanese, and so on. It goes into the TEI, and tells the print
-  edition how to set the text.
+  edition how to set the text. The tab's *Language of the text* and *Script of the manuscript* suggest every language
+  of ISO 639 and every script of ISO 15924, Sanskrit and `sa-Deva` first, the scripts' tags following the language
+  chosen; they still take any text, so that a language without a code (Apabhraṃśa) can be named.
 - **Rules:** switch any rule on or off for this edition. The Sanskrit rules come from Charles Li's
   Saktumiva 2.0.
 - **What each witness is known to do:** for example, that one manuscript writes b and v alike. This applies
@@ -1224,19 +1227,30 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   project is kept first).
 - **The first recogniser reads the hands it learned from well and others poorly.** Newer models replace it through
   the site, with no change to Manuscribe; the Manuscript tab's error rate tells you how well it reads yours.
+- **A pack reads one language in one script.** Settings › Recognition asks the language of the manuscripts and their
+  script, from every language of ISO 639 and script of ISO 15924, Sanskrit in Devanagari first and chosen, and lists
+  the site's packs for them. The segmenter and the recogniser go by the script, the language model and the word
+  spacer by the language: where no pack is made for the language, those of its script are offered, with the advice to
+  leave out their language model and word spacer; where no pack reads the script, Settings says so. A pack for
+  another script (Greek, Hebrew, or Japanese written in columns) needs no change to Manuscribe, only its publishing on
+  a site of the same form; each pack names its language and script in the site's index.
 - **Nothing is sent anywhere.** Reading a page needs nothing from anyone.
 - **Helping to train the models is your choice, per manuscript.** If you tick, in Settings › Recognition, that you
   wish to be asked, Manuscribe asks for each manuscript you read here whether its corrected lines may be used to train
   the models, whether you have the right to share its images, and its language and script (a tag as `sa-Deva`). Nothing
   is ticked for you; the answer is kept in the project, with its date and the version of the consent text it was given
-  on. Lines and pages of one language or script train only the models of that language and script.
+  on. The segmenter and the recogniser learn from the manuscripts of the same script, whatever their language (a
+  recogniser of Devanagari from Sanskrit, Hindi and Marathi in Devanagari); the language model from the texts of the
+  same language, whatever their script, each converted first into the one script the models of that language keep
+  their texts in (Sanskrit in Śāradā into Devanagari). Nothing of one script trains another script's segmenter or
+  recogniser, and nothing of one language another language's model (wording 5 of the consent text).
 - **Contribute corrected lines…** (Manuscript tab, after a yes) makes a file of the lines you have corrected and
   accepted (their images, their text, what the model proposed) and the consent record, **sealed** so that only the
   maintainer of the models can open the lines, and saves it. Manuscribe then opens a new issue in the
   [manuscribe-contributions](https://github.com/drdhaval2785/manuscribe-contributions) repository on GitHub with its
   form filled in, and you attach the file there (a GitHub account is needed). The issue is public: it shows the
   manuscript's name you gave, the number of lines and your GitHub account, not the lines. A bot answers on it once
-  the package is registered. Lines beyond 20 MB go in several files. With the consent of the present wording (4),
+  the package is registered. Lines beyond 20 MB go in several files. With the consent of the present wording (5),
   the file also holds the image of each folio side whose blocks you have drawn on that side itself (Calibrate; not a
   calibration drawn on another side and applied to all, which only roughly fits the others) and whose every block
   holds as many lines of text as you gave it, with the blocks and their counts: those teach the segmenter, which finds
@@ -1411,6 +1425,7 @@ index.html              the front page of the website (GitHub Pages); its links 
 LICENSE                 GNU General Public License, version 3
 tools/package.mjs       makes the downloadable copy, Manuscribe.zip (for each release)
 tools/precache.mjs      writes the list of files app/sw.js keeps offline, and app/version.json (run after any change in app/)
+tools/langs.mjs         writes the languages and scripts of app/js/langs.js, with their names, from Node's CLDR
 tools/bundle-*.mjs      make the generated files in app/vendor/: the aligner, HarfBuzz, the metre lists
 tests/                  the browser tests; tests/README.md says how to run them
 CITATION.cff            how to cite Manuscribe
@@ -1483,6 +1498,7 @@ app/js/
   pdfwrite.js           a small PDF writer: shaped glyphs in an embedded font, searchable
   typeset.js            the print edition as a PDF: pages, numbered lines, the apparatus at the foot
   ui.js                 dialogs and forms
+  langs.js              every language (ISO 639) and script (ISO 15924), with their names (tools/langs.mjs writes them)
   pdfview.js            the PDF pane and calibration
   editor.js             the folio editor
   follow.js             the scan following the akṣara being typed

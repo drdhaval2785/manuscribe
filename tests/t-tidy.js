@@ -66,12 +66,33 @@ const { launch, sleep, checks, WORK, SAMPLE, crashed } = require('./h');
   const outside = ms.length - about;
   T.check('besides the manuscript’s own fields, the tab shows at most 12 controls (' + outside + ')', outside <= 12, ms);
   await page.evaluate(() => { const d = [...document.querySelectorAll('#tab-ms .ms-fold')].find((x) => /Folios/.test(x.textContent)); d.open = true; });
+  // the language of the text and the script of the manuscript: every one of ISO in the suggestions, Sanskrit and sa-Deva
+  // first; the scripts follow the language
+  const ml = await page.evaluate(async () => {
+    const inp = (n) => document.querySelector('#tab-ms input[data-n="' + n + '"]'), opts = (i) => [...document.getElementById(i.getAttribute('list')).options];
+    const lang = inp('language'), script = inp('script');
+    const out = { langs: opts(lang).length, firstLang: opts(lang)[0].value, scripts: opts(script).length, firstScripts: opts(script).slice(0, 3).map((o) => o.value).join(','), label: opts(script)[0].label, ph: lang.placeholder + ',' + script.placeholder };
+    const was = lang.value;
+    lang.value = 'Hebrew'; lang.dispatchEvent(new Event('change', { bubbles: true }));
+    out.hebrew = opts(script)[0].value;
+    lang.value = was; lang.dispatchEvent(new Event('change', { bubbles: true }));
+    return out;
+  });
+  T.check('the Manuscript tab suggests every language (' + ml.langs + ') and script (' + ml.scripts + '), Sanskrit and sa-Deva first; Hebrew brings he-Hebr first', ml.langs > 600 && ml.firstLang === 'Sanskrit' && ml.scripts > 150 && ml.firstScripts === 'sa-Deva,sa-Shrd,sa-Newa' && ml.label === 'Sanskrit in Devanagari' && ml.ph === 'Sanskrit,sa-Deva' && ml.hebrew === 'he-Hebr', ml);
   T.check('the default layout is chosen in the Folios fold', await page.evaluate(() => !![...document.querySelectorAll('#tab-ms .ms-fold[open] select')].find((s) => [...s.options].some((o) => o.value === 'pancapatha'))));
   // Open… with an XML transcription: a new transcription, from it
   await page.evaluate(() => ME.App.showStart());
   await sleep(400);
   T.check('the start screen offers the short guide to someone new', await page.evaluate(async () => { document.getElementById('btn-start-guide').click(); await new Promise((r) => setTimeout(r, 150)); const ok = !!document.querySelector('.modal .guide'); document.querySelector('.modal-head .icon-btn').click(); await new Promise((r) => setTimeout(r, 100)); return ok; }));
   await open(path.join(dir, 'opened.xml'));
+  const nl = await page.evaluate(() => {
+    const m = document.querySelector('.modal'), sel = [...m.querySelectorAll('.lang-pick select')][0], script = sel.closest('.row2').querySelectorAll('select')[1];
+    const out = { first: sel.options[0].value + ':' + sel.options[0].text, n: sel.options.length, script: script.value };
+    sel.value = 'he'; sel.dispatchEvent(new Event('change')); out.he = script.value;
+    sel.value = 'sa'; sel.dispatchEvent(new Event('change'));
+    return out;
+  });
+  T.check('New transcription offers every language (' + nl.n + '), Sanskrit first; Hebrew is typed in Hebrew', nl.first === 'sa:Sanskrit' && nl.n > 600 && nl.he === 'Hebr', nl);
   T.check('Open… with XML starts a new transcription from it', await page.evaluate(() => { const m = document.querySelector('.modal'); return !!m && /opened\.xml/.test(m.innerText); }));
   await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-foot .btn')].find((x) => /cancel/i.test(x.textContent)) || document.querySelector('.modal-head .icon-btn'); if (b) b.click(); });
   await sleep(300);

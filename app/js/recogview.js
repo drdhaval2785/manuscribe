@@ -59,27 +59,30 @@
   /* ---------- the consent text ---------- */
 
   RV.CONSENT = {
-    version: '4',
+    version: '5',
     date: '2026-11-29',
     // approved by the maintainer; the inbox takes packages given on the wordings its approved.json lists. Wording 1
     // (24 November 2026) gave lines only; wording 2 gives folio sides as well, and names the language and script;
     // wording 3 (27 November 2026) names the models' new licence, CC BY-NC-SA 4.0 (1 and 2 named CC BY-SA 4.0);
     // wording 4 (29 November 2026) says that the language model learns from the corrected texts too, and what of them
-    // its published counts keep. 1, 2 and 3 are no longer taken: no package was given on them
+    // its published counts keep; wording 5 (the same day) that the segmenter and the recogniser learn from the
+    // manuscripts of the same script, whatever their language, and the language model from the texts of the same
+    // language, whatever their script, converted first into one script. 1 to 4 are no longer taken: no package was
+    // given on them
     approved: true,
     title: 'Corrected lines and folio sides for training the recognition models',
     paragraphs: [
       'Manuscribe reads manuscript pages with recognition models that run in this browser. The models read better when they learn from pages that people have read and corrected. You may choose to give the corrected lines and folio sides of this manuscript for that.',
       'What is given: for each line that Manuscribe read and you accepted after correcting it, the image of that line as Manuscribe cut it from the scan, its text as you corrected it, the text the model first proposed, the folio side and block it belongs to, and which model read it. And for each folio side whose blocks you have drawn on that side itself (Calibrate, not a calibration applied to the whole manuscript) and whose every block holds as many lines of text as you gave it, the image of that whole side as Manuscribe draws it from the scan, the blocks you drew and the number of lines in each. With them, the language and script of the manuscript, as you state them below. Not the PDF itself, not your notes or markup, not other manuscripts.',
       'How it is given: never automatically. “Contribute corrected lines” makes a file (a zip) and seals the lines and the images in it, so that only the maintainer of the models can open them. You send it yourself, by attaching it to a new issue in the GitHub repository drdhaval2785/manuscribe-contributions, which Manuscribe opens for you (a GitHub account is needed). That issue is public: it shows the name you give this manuscript below, its language and script, the number of lines and folio sides, the date and wording of this consent, and your GitHub account, but not the lines or the images. They are kept by the maintainer of the models, who can be written to at drdhaval2785@gmail.com.',
-      'How it is used: only to train the recognition models of the manuscript’s own language and script: the line segmenter (which finds the lines on a page), the line recogniser (which reads them) and the language model (which learns from the corrected texts how the language runs, letter by letter, and so helps the recogniser choose between two letters). The lines and pages of one language or script are never mixed into the training of another’s. The models trained on them are published under CC BY-NC-SA 4.0 (free to share and adapt for non-commercial use, with attribution, under the same terms), and each model’s card names the manuscripts it learned from, this one included, by the name you give below. The images are not republished, nor the texts as they stand; but the language model, published with the other models, keeps counts of the short runs of letters (six at most) in the texts it learned from, from which phrases of a text could be pieced together.',
+      'How it is used: only to train the recognition models, each from what is of its kind. The line segmenter (which finds the lines on a page) and the line recogniser (which reads them) learn from the manuscripts written in the same script as this one, whatever their language: a recogniser of Devanagari, for instance, from Sanskrit, Hindi and Marathi manuscripts in Devanagari. The language model (which learns from the corrected texts how a language runs, letter by letter, and so helps the recogniser choose between two letters) learns from the texts in the same language as this one, whatever their script, each first converted into the one script in which the models of that language keep their texts: a Sanskrit text in Śāradā, for instance, into Devanagari for the Sanskrit model. The lines and pages of one script never train another script’s segmenter or recogniser, nor the texts of one language another language’s model. The models trained on them are published under CC BY-NC-SA 4.0 (free to share and adapt for non-commercial use, with attribution, under the same terms), and each model’s card names the manuscripts it learned from, this one included, by the name you give below. The images are not republished, nor the texts as they stand; but the language model, published with the other models, keeps counts of the short runs of letters (six at most) in the texts it learned from, from which phrases of a text could be pieced together.',
       'Your rights: give them only if you have the right to share these images, of lines and of whole folio sides, for this purpose. Many libraries restrict the reuse of their scans.',
       'Withdrawing: you can withdraw at any time in the Manuscript tab; nothing more is contributed after that. For lines and sides already sent, Manuscribe opens a withdrawal request in the same repository (without a GitHub account, write to drdhaval2785@gmail.com): they are then deleted from the store of contributions and left out of every model trained after the withdrawal. Models already trained on them while the consent was given remain, and are not withdrawn.',
     ],
     question: 'May the corrected lines and folio sides of this manuscript be used to train the recognition models?',
     rights: 'I have the right to share these images (of lines and of whole folio sides) for this purpose.',
     // the wordings that give folio sides, not lines only
-    sides: ['2', '3', '4'],
+    sides: ['2', '3', '4', '5'],
   };
   // the language and script tags (BCP 47: language-Script) offered for a manuscript, as in the Manuscript tab
   RV.SCRIPTS = ['sa-Deva', 'sa-Shrd', 'sa-Newa', 'sa-Beng', 'sa-Gujr', 'sa-Mlym', 'sa-Telu', 'sa-Knda', 'sa-Taml', 'sa-Gran', 'sa-Orya', 'sa-Sidd', 'pra-Deva', 'pi-Sinh', 'hi-Deva', 'mr-Deva', 'ne-Deva', 'gu-Gujr', 'bn-Beng', 'ta-Taml', 'te-Telu', 'kn-Knda', 'ml-Mlym', 'or-Orya', 'pa-Guru', 'bo-Tibt'];
@@ -1014,6 +1017,21 @@
   };
 
   /* ---------- the packs of the site, in Settings ---------- */
+  /* A pack reads one language in one script (its manifest's and its index entry's `script`, as sa-Deva). The packs
+     published before 0.13.7 name none in the index, and all read Sanskrit in Devanagari. Settings lists the packs of
+     the language and script chosen there; where none is made for that language, those of its script: the segmenter
+     and the recogniser go by the script, the language model and the word spacer by the language. */
+  const packTag = (entry) => (entry && RV.TAG.test(entry.script || '') ? entry.script : 'sa-Deva');
+  const tagName = (tag) => { const [l, s] = String(tag).split('-'); return ME.Langs ? ME.Langs.langName(l) + ' in ' + ME.Langs.scriptName(s) : tag; };
+  RV.packsFor = function (idx, want) {
+    const [wl, ws] = String(want || 'sa-Deva').split('-');
+    const all = (idx.packs || []).slice().sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')));
+    const script = all.filter((pk) => packTag(pk).split('-')[1] === ws), lang = script.filter((pk) => packTag(pk).split('-')[0] === wl);
+    const pool = lang.length ? lang : script;
+    if (!pool.length) return { packs: [], latest: null, sameLanguage: false };
+    const latest = pool.some((pk) => pk.id === idx.latest) ? idx.latest : pool[pool.length - 1].id;
+    return { packs: pool, latest, older: pool.filter((pk) => pk.id !== latest).reverse(), sameLanguage: !!lang.length };
+  };
   const PART_LABEL = { runtime: 'ONNX Runtime Web', segmenter: 'Segmenter', recogniser: 'Recogniser', lm: 'Language model', spacer: 'Word spacer' };
   const PART_DOES = {
     runtime: 'runs the models in this browser',
@@ -1033,7 +1051,7 @@
     const mine = !!m && m.pack === pl.pack && m.source === pl.source;
     const made = String(pl.manifest.created || (pl.entry && pl.entry.created) || '').slice(0, 10);
     card.append(U.el('p', { class: 'recog-pack-head' }, U.el('strong', null, pl.pack), newest ? U.el('span', { class: 'recog-tag newest' }, 'newest') : null,
-      made ? ' made ' + made : '', mine ? ' · in this browser' : ''));
+      ' reads ' + tagName(pl.manifest.script || packTag(pl.entry)), made ? ' · made ' + made : '', mine ? ' · in this browser' : ''));
     if (pl.problem) { card.append(U.el('p', { class: 'help' }, 'Not for this Manuscribe: ' + pl.problem + '.')); return card; }
     const ticks = {};
     const total = U.el('p', { class: 'help', 'data-recog': 'pack-total' });
@@ -1095,6 +1113,16 @@
             U.el('li', null, 'Weights under ' + licencesOf(man) + '.')));
       } else status.append(U.el('p', null, 'No recognition pack in this browser yet.'));
       const src = U.el('input', { type: 'text', value: Pack().source(), 'aria-label': 'Site of the recognition packs', 'data-recog': 'source' });
+      // the language and script of the manuscripts to read: every one of ISO, Sanskrit in Devanagari first and by default
+      const L = ME.Langs, [l0, s0] = (RV.TAG.test(prefs.want || '') ? prefs.want : 'sa-Deva').split('-');
+      const wLang = U.el('select', { 'data-recog': 'want-lang', 'aria-label': 'Language of the manuscripts to read' }, L.langOptions());
+      const wScript = U.el('select', { 'data-recog': 'want-script', 'aria-label': 'Script of the manuscripts to read' });
+      const fillScripts = (keep) => { wScript.replaceChildren(...L.scriptOptions(wLang.value)); wScript.value = keep && [...wScript.options].some((o) => o.value === keep) ? keep : L.ownScript(wLang.value); };
+      const wantTag = () => wLang.value + '-' + wScript.value;
+      wLang.value = L.langName(l0) !== l0 ? l0 : L.FIRST;
+      fillScripts(s0);
+      wLang.addEventListener('change', () => { fillScripts(null); Pack().savePrefs({ want: wantTag() }); check(); });
+      wScript.addEventListener('change', () => { Pack().savePrefs({ want: wantTag() }); check(); });
       const list = U.el('div', { class: 'recog-list', 'data-recog': 'packs' });
       const bar = U.el('progress', { max: 1, value: 0, hidden: true }), say = U.el('p', { class: 'help', 'data-recog': 'progress' });
       const progress = (pr) => { bar.hidden = false; bar.value = pr.total ? pr.got / pr.total : 0; say.textContent = pr.name + ' · ' + MB(pr.got) + (pr.total ? ' of ' + MB(pr.total) : ''); };
@@ -1108,9 +1136,14 @@
         list.append(U.el('p', { class: 'help' }, 'Reading the site…'));
         try {
           const idx = await Pack().catalogue(url);
-          const newest = await Pack().plan(url, idx.latest, idx);
-          const older = (idx.packs || []).filter((pk) => pk.id !== idx.latest).reverse();
+          const want = wantTag(), mine = RV.packsFor(idx, want);
           list.innerHTML = '';
+          if (!mine.latest) {
+            list.append(U.el('p', { class: 'help', 'data-recog': 'no-pack' }, 'No pack on this site reads ' + ME.Langs.scriptName(want.split('-')[1]) + ' yet. Packs for other languages and scripts can be published on any site of the same form: give its address above. The packs here read ' + [...new Set((idx.packs || []).map((pk) => tagName(packTag(pk))))].join(', ') + '.'));
+            return;
+          }
+          const newest = await Pack().plan(url, mine.latest, idx), older = mine.older;
+          if (!mine.sameLanguage) list.append(U.el('p', { class: 'help', 'data-recog': 'other-language' }, 'No pack here is made for ' + tagName(want) + '. These read ' + ME.Langs.scriptName(want.split('-')[1]) + ' but were made for another language: their segmenter and recogniser go by the script, and serve; their language model and word spacer are for that language, and are best left out.'));
           list.append(packCard(newest, m, fetchPack, true));
           if (older.length) {
             const det = U.el('details', { class: 'recog-older', 'data-recog': 'older' }, U.el('summary', null, 'Older models (' + older.length + ')'));
@@ -1170,6 +1203,9 @@
       const ask = U.el('input', { type: 'checkbox', checked: !!prefs.askTraining && RV.CONSENT.approved, disabled: !RV.CONSENT.approved, 'data-recog': 'ask', onchange: () => Pack().savePrefs({ askTraining: ask.checked }) });
       host.append(
         U.el('h4', null, 'Recognition pack'), status,
+        U.el('div', { class: 'row2' },
+          U.el('label', { class: 'field' }, U.el('span', null, 'Language of the manuscripts'), wLang),
+          U.el('label', { class: 'field' }, U.el('span', null, 'Their script'), wScript)),
         U.el('label', { class: 'field' }, U.el('span', null, 'Site'), src),
         U.el('div', { class: 'btn-row' },
           U.el('button', { class: 'btn small', 'data-action': 'check-packs', onclick: check }, 'Read the site again'),

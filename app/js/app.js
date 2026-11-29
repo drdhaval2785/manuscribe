@@ -231,30 +231,27 @@
   /* The language of a transcription and the script it is typed in, as two lists of names. -> {el, value(): {language,
      textLang, script}} textLang: the tag of the transcription (sa-Deva, sa-Latn, ar, grc…); script: the manuscript's
      (sa-Deva), the script of the language when the transcription is a transliteration. */
-  const LANG_CODES = ['sa', 'pra', 'pi', 'hi', 'mr', 'ne', 'gu', 'bn', 'pa', 'or', 'ta', 'te', 'kn', 'ml', 'si', 'bo', 'ur', 'fa', 'ar', 'he', 'syc', 'grc', 'el', 'la', 'en', 'de', 'fr', 'it', 'es', 'pt', 'ru', 'ka', 'hy', 'am', 'th', 'km', 'my', 'zh', 'ja', 'ko'];
-  const LANG_NAMES = { pra: 'Prakrit', pi: 'Pali', syc: 'Syriac', grc: 'Ancient Greek', el: 'Greek (modern)' };
   const KEEP_SCRIPT = new Set(['sa', 'pra', 'pi']); // tags written with their script, as sa-Deva, sa-Latn
   function languageInputs() {
-    const dn = (type) => { try { return new Intl.DisplayNames(['en'], { type }); } catch (e) { return { of: (x) => x }; } };
-    const langName = (c) => LANG_NAMES[c] || dn('language').of(c) || c;
-    const scriptName = (c) => ({ Latn: 'Latin', Jpan: 'Japanese', Hans: 'Chinese, simplified', Hant: 'Chinese, traditional', Kore: 'Korean' })[c] || dn('script').of(c) || c;
-    const scriptOf = (lang) => (ME.FontLib && ME.FontLib.scriptOfTag(lang)) || 'Latn';
+    const Langs = ME.Langs, langName = Langs.langName, scriptName = Langs.scriptName, scriptOf = Langs.ownScript;
     let last = {};
     try { last = JSON.parse(localStorage.getItem('manuscribe.newLang') || '{}'); } catch (e) { /* none */ }
-    const lang = U.el('select', null, LANG_CODES.map((c) => U.el('option', { value: c }, langName(c))), U.el('option', { value: '' }, 'Other: a language code…'));
+    // every language of ISO 639, Sanskrit first; a code not listed is typed in the field beside
+    const lang = U.el('select', null, Langs.langOptions('Other: a language code…'));
     const other = U.el('input', { type: 'text', placeholder: 'e.g. sd, kok, ps', style: { maxWidth: '9em' }, hidden: true, title: 'A language code (ISO 639), as on Wikipedia’s page for the language' });
     const script = U.el('select');
-    const allScripts = [...new Set(Object.keys((ME.FontLib && ME.FontLib.SCRIPTS) || {}).filter((c) => !/^(Hani|Hira|Kana|Bopo|Hang)$/.test(c)).concat(['Jpan', 'Hans', 'Hant', 'Kore']))].sort((a, b) => scriptName(a).localeCompare(scriptName(b)));
+    // the scripts one can type in: those Unicode encodes (FontLib has a font for each), the Han ones by their language
+    const typeable = new Set(Object.keys((ME.FontLib && ME.FontLib.SCRIPTS) || {}).filter((c) => !/^(Hani|Hira|Kana|Bopo|Hang)$/.test(c)).concat(['Jpan', 'Hans', 'Hant', 'Kore']));
     const code = () => (lang.value || other.value.trim().toLowerCase());
     const fill = (want) => {
       const own = scriptOf(code());
       const first = [own].concat(own === 'Latn' ? [] : ['Latn']).concat(own === 'Deva' ? [] : ['Deva']).filter((x, i, a) => a.indexOf(x) === i);
       script.innerHTML = '';
       for (const c of first) script.appendChild(U.el('option', { value: c }, c === own ? scriptName(c) + ' (as the manuscript)' : c === 'Latn' ? 'Latin: a transliteration, as IAST' : scriptName(c)));
-      script.appendChild(U.el('optgroup', { label: 'Another script' }, allScripts.filter((c) => !first.includes(c)).map((c) => U.el('option', { value: c }, scriptName(c)))));
+      script.appendChild(U.el('optgroup', { label: 'Another script' }, Langs.scriptsFor(code()).filter((c) => typeable.has(c) && !first.includes(c)).map((c) => U.el('option', { value: c }, scriptName(c)))));
       script.value = want && [...script.options].some((o) => o.value === want) ? want : own;
     };
-    lang.value = LANG_CODES.includes(last.lang) ? last.lang : last.lang ? '' : 'sa';
+    lang.value = last.lang && Langs.langName(last.lang) !== last.lang ? last.lang : last.lang ? '' : Langs.FIRST;
     if (!lang.value && last.lang) { other.hidden = false; other.value = last.lang; }
     fill(last.script);
     lang.addEventListener('change', () => { other.hidden = !!lang.value; if (!lang.value) other.focus(); fill(); });
@@ -1149,6 +1146,24 @@
   }
 
   const msOpen = new Set(['about']);
+  /* The Manuscript tab's language and scripts: every language of ISO 639 and script of ISO 15924 in the fields'
+     suggestions, Sanskrit and sa-Deva first; the scripts' tags follow the language chosen. The fields still take any
+     text, so a value from an imported transcription, or a language without a code (Apabhraṃśa), stays as it is. */
+  function langLists(host) {
+    const L = ME.Langs, inp = (n) => host.querySelector('input[data-n="' + n + '"]');
+    const language = inp('language'), script = inp('script'), textLang = inp('textLang');
+    // (looked for in the form, which is not in the page yet)
+    const fill = (input, opts) => { const dl = host.querySelector('datalist[id="' + input.getAttribute('list') + '"]'); if (dl) dl.replaceChildren(...opts.map(([value, label]) => U.el('option', { value, label }))); };
+    fill(language, [[L.langName(L.FIRST), L.FIRST]].concat(L.languages().filter(([c]) => c !== L.FIRST).map(([c, n]) => [n, c])));
+    const tags = () => {
+      const c = L.codeOf(language.value) || L.codeOf(script.value) || L.codeOf(textLang.value) || L.FIRST, name = L.langName(c), own = L.ownScript(c);
+      fill(script, L.scriptsFor(c).map((s) => [c + '-' + s, name + ' in ' + L.scriptName(s)]));
+      fill(textLang, [[c + '-Latn', name + ', transliterated (as IAST)'], [c + '-' + own, name + ' in ' + L.scriptName(own)], [c, name]]
+        .concat(L.scriptsFor(c).filter((s) => s !== 'Latn' && s !== own).map((s) => [c + '-' + s, name + ' in ' + L.scriptName(s)])));
+    };
+    tags();
+    language.addEventListener('change', tags);
+  }
   function renderMsTab() {
     const p = App.project;
     const host = $('tab-ms');
@@ -1164,12 +1179,13 @@
       { n: 'date', label: 'Date of copying', type: 'text', placeholder: 'e.g. VS 1745' },
       { n: 'material', label: 'Material', type: 'combo', options: ['paper', 'palm leaf', 'birch bark'] },
       { n: 'form', label: 'Form', type: 'select', options: ['pothi', 'codex', 'book'] },
-      { n: 'language', label: 'Language of the text', type: 'combo', options: ['Sanskrit', 'Prakrit', 'Apabhraṃśa', 'Old Gujarati', 'Gujarati', 'Hindi'] },
-      { n: 'script', label: 'Script of the manuscript', type: 'combo', options: ['sa-Deva', 'sa-Shrd', 'sa-Newa', 'sa-Beng', 'sa-Gujr', 'sa-Mlym', 'sa-Telu', 'sa-Knda', 'sa-Taml', 'sa-Gran', 'sa-Orya', 'sa-Sidd'], help: 'Written as textLang/@mainLang in the header.' },
+      { n: 'language', label: 'Language of the text', type: 'combo', options: ['Sanskrit'], placeholder: 'Sanskrit' },
+      { n: 'script', label: 'Script of the manuscript', type: 'combo', options: ['sa-Deva'], placeholder: 'sa-Deva', help: 'Language and script, as sa-Deva: Sanskrit in Devanagari. Written as textLang/@mainLang in the header.' },
       { n: 'textLang', label: 'Language and script of your transcription', type: 'combo', options: ['sa-Latn', 'sa-Deva', 'pra-Deva', 'hi', 'gu', 'ar', 'fa', 'ur', 'he', 'grc', 'la', 'en', 'ja', 'zh', 'bo', 'ta'], help: 'A language tag (BCP 47), as sa-Latn for Sanskrit in IAST (recommended for Saktumiva), sa-Deva for Sanskrit in Devanagari, ar for Arabic, ja for Japanese. It goes into the TEI as xml:lang, and tells the print edition how to set the text.' },
       { n: 'transcriber', label: 'Transcribed by', type: 'text' },
       { n: 'notes', label: 'Notes', type: 'textarea' },
     ], p.meta);
+    langLists(f.el);
     f.el.addEventListener('change', () => {
       Object.assign(p.meta, f.values());
       screenFonts(folioText());

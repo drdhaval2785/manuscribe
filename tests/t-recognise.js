@@ -4,7 +4,7 @@
 // from disk, reading the reference's fixture pages as the reference reads them (rows, text and word spaces, on
 // WebAssembly; on WebGPU too where the browser has it, which is reported); then, on linear.pdf, "Recognise this side"
 // from the Folio tab proposing lines with where they were cut from, nothing over typed text; and the training consent
-// (approved, version 4; a draft refused; the question asked, the answer kept in the project), the package of corrected
+// (approved, version 5; a draft refused; the question asked, the answer kept in the project), the package of corrected
 // lines (their images cut again, their corrected text, the consent record), sealed to a key of the test's own served as
 // the site's contribute.json and opened here by OpenSSL, saved, with the inbox's issue form opened filled in, and the
 // withdrawal with its request; on panchapatha.pdf, a pañcapāṭha side read, its blocks and line counts from the rows
@@ -24,7 +24,7 @@ const DIST = path.join(__dirname, 'node_modules', 'onnxruntime-web', 'dist');
 // a key of the test's own, published as the site's contribute.json
 const KEY = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SPKI = KEY.publicKey.export({ type: 'spki', format: 'der' });
-const CONTRIBUTE = { schema: 1, inbox: 'test-owner/test-inbox', email: 'maintainer@example.org', wordings: ['4'], sides: ['4'], script: 'sa-Deva',
+const CONTRIBUTE = { schema: 1, inbox: 'test-owner/test-inbox', email: 'maintainer@example.org', wordings: ['5'], sides: ['5'], script: 'sa-Deva',
   key: { id: crypto.createHash('sha256').update(SPKI).digest('hex').slice(0, 16), alg: 'RSA-OAEP-256+A256GCM', spki: SPKI.toString('base64') } };
 // what msocr.seal and the inbox do, by OpenSSL: the AES key unwrapped, the lines opened (the tag is GCM's last 16 bytes)
 function openSealed(seal, sealed) {
@@ -148,9 +148,27 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       const dv = at('[data-recog="doubt"]');
       out.layout = { heads: Array.from(host.querySelectorAll('h4')).map((h) => h.textContent), aboutLast: before(dv, at('[data-recog="about-pack"]')) && before(at('[data-recog="about-pack"]'), at('[data-recog="about-doubt"]')),
         slider: !!dv && dv.type === 'range' && dv.min === '0' && dv.max === '100' && /under \d+ %/.test(at('[data-recog="doubt-value"]').textContent) };
+      // the language and script of the manuscripts: every one of ISO, Sanskrit in Devanagari first and chosen; a script
+      // no pack reads says so, and the pack comes back with Devanagari
+      const wl = at('[data-recog="want-lang"]'), ws = at('[data-recog="want-script"]');
+      out.want = { lang: wl.value, script: ws.value, first: wl.options[0].value + ',' + ws.options[0].value, langs: wl.options.length, scripts: ws.options.length, head: card ? card.querySelector('.recog-pack-head').textContent : '' };
+      wl.value = 'he'; wl.dispatchEvent(new Event('change'));
+      for (let k = 0; k < 50 && !host.querySelector('[data-recog="no-pack"]'); k++) await new Promise((r) => setTimeout(r, 100));
+      out.want.hebrew = { script: ws.value, none: !!host.querySelector('[data-recog="no-pack"]'), saved: ME.RecogPack.prefs().want };
+      wl.value = 'sa'; wl.dispatchEvent(new Event('change'));
+      for (let k = 0; k < 50 && !host.querySelector('[data-recog="pack"]'); k++) await new Promise((r) => setTimeout(r, 100));
+      out.want.back = { script: ws.value, pack: (host.querySelector('[data-recog="pack"]') || {}).dataset.pack, saved: ME.RecogPack.prefs().want };
       host.remove();
+      // the packs for a language and script: those made for it, else those of its script; the site's packs that name
+      // none read Sanskrit in Devanagari
+      const idx = { latest: 'c', packs: [{ id: 'a', created: '1' }, { id: 'b', created: '2', script: 'hi-Deva' }, { id: 'c', created: '3', script: 'he-Hebr' }, { id: 'd', created: '4', script: 'sa-Deva' }] };
+      const f = (w) => { const r = ME.RecogView.packsFor(idx, w); return [r.latest, (r.older || []).map((p) => p.id).join(''), r.sameLanguage].join(':'); };
+      out.packsFor = [f('sa-Deva'), f('mr-Deva'), f('he-Hebr'), f('ar-Arab')].join(' ');
       return out;
     }, url, index.packs.length - 1);
+    T.check('Settings asks the language and script of the manuscripts, from every language and script of ISO, Sanskrit in Devanagari first and chosen; each pack says what it reads', panel.want.lang === 'sa' && panel.want.script === 'Deva' && panel.want.first === 'sa,Deva' && panel.want.langs > 600 && panel.want.scripts > 150 && /reads Sanskrit in Devanagari/.test(panel.want.head), panel.want);
+    T.check('a language whose script no pack reads (Hebrew) says so, and is remembered; Sanskrit again brings the pack back', panel.want.hebrew.script === 'Hebr' && panel.want.hebrew.none && panel.want.hebrew.saved === 'he-Hebr' && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
+    T.check('the packs for a language and script: those made for it, the newest first, else those of its script (Marathi: the Sanskrit and Hindi packs of Devanagari, newest first); none for Arabic', panel.packsFor === 'd:a:true d:ba:false c::true ::false', panel.packsFor);
     T.check('Settings shows the newest pack first, with its five parts, the runtime, segmenter and recogniser required, all installed (' + panel.total + ')',
       panel.pack === index.latest && panel.newest && panel.rows === 4 + (nLm ? 1 : 0) && panel.fixed.join() === 'runtime,segmenter,recogniser' && panel.button === 'Installed' && panel.total.includes((added.total / 1e6).toFixed(1) + ' MB'), panel);
     T.check('the older packs only when “Older models” is opened (' + (index.packs.length - 1) + ')', panel.olderClosed && panel.olderCards === index.packs.length - 1, panel);
@@ -426,8 +444,8 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
 
     // ---- consent: the text approved; a draft could not be answered
     const shipped = await page.evaluate(() => ({ v: ME.RecogView.CONSENT.version, ok: ME.RecogView.CONSENT.approved, text: ME.RecogView.CONSENT.paragraphs.join(' ') }));
-    T.check('the consent text is approved (version ' + shipped.v + '): lines and whole folio sides, the language model among the models they train and what its published counts keep, kept to their language and script, the inbox and the maintainer\'s address, and models trained before a withdrawal remain',
-      shipped.v === '4' && shipped.ok && /CC BY-NC-SA 4.0/.test(shipped.text) && /the language model/.test(shipped.text) && /counts of the short runs of letters/.test(shipped.text) && /whole folio sides|that whole side/.test(shipped.text) && /never mixed/.test(shipped.text) && /drdhaval2785\/manuscribe-contributions/.test(shipped.text) && /drdhaval2785@gmail\.com/.test(shipped.text) && /remain, and are not withdrawn/.test(shipped.text), shipped);
+    T.check('the consent text is approved (version ' + shipped.v + '): lines and whole folio sides, the language model among the models they train and what its published counts keep, the segmenter and recogniser by the script, the language model by the language, the inbox and the maintainer\'s address, and models trained before a withdrawal remain',
+      shipped.v === '5' && shipped.ok && /CC BY-NC-SA 4.0/.test(shipped.text) && /the language model/.test(shipped.text) && /counts of the short runs of letters/.test(shipped.text) && /whole folio sides|that whole side/.test(shipped.text) && /never train another script/.test(shipped.text) && /same script as this one, whatever their language/.test(shipped.text) && /same language as this one, whatever their script/.test(shipped.text) && /drdhaval2785\/manuscribe-contributions/.test(shipped.text) && /drdhaval2785@gmail\.com/.test(shipped.text) && /remain, and are not withdrawn/.test(shipped.text), shipped);
     const draft = await page.evaluate(async () => {
       const C = ME.RecogView.CONSENT, was = C.approved;
       C.approved = false;
@@ -509,7 +527,7 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     T.check('one sealed package saved (' + one.name + '): contribution.json in the clear (its id, the name, the count, the consent) and sealed.bin, no line\'s text in the clear',
       saved.length === 1 && sentRun && one.name === 'manuscribe-contribution-' + about.id + '.zip' && one.names.join() === 'contribution.json,sealed.bin' && about.version === 2 && about.sealed === true
         && about.id === 'c' + about.made.slice(0, 10).replace(/-/g, '') + '-' + sha.slice(0, 12) && about.seal.sha256 === sha && about.seal.bytes === sealedBytes.length && about.seal.key === CONTRIBUTE.key.id
-        && about.count === 2 && about.sides === 0 && about.consent.answer === 'yes' && about.wording.version === '4' && about.manuscript.script === 'sa-Deva' && about.consent.script === 'sa-Deva'
+        && about.count === 2 && about.sides === 0 && about.consent.answer === 'yes' && about.wording.version === '5' && about.manuscript.script === 'sa-Deva' && about.consent.script === 'sa-Deva'
         && about.inbox === CONTRIBUTE.inbox && !one.about.includes('संशोधितम्'),
       { name: one.name, names: one.names, about: Object.assign({}, about, { wording: undefined, seal: about.seal && { key: about.seal.key, bytes: about.seal.bytes } }) });
     let inner = null;

@@ -225,7 +225,8 @@ body.calibrating #pdf-pane { flex: 1 1 auto; height: auto !important; }
 .work-edit { border: 1px solid var(--line); border-radius: 9px; padding: 8px; margin: 8px 0; background: #fff; display: grid; gap: 6px; }
 .work-foot { display: flex; align-items: center; justify-content: space-between; }
 .work-new { display: grid; gap: 6px; margin-top: 14px; }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* (columns that may be narrower than their fields' longest option, as a select of every script: the select fits) */
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .row3 { display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 8px; }
 .row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; }
 
