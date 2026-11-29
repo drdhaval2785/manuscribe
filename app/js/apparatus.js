@@ -225,6 +225,8 @@
      punctuation is what differs. Brackets and signs of the editor are kept. */
   const EDGE = /^[\s.,;:!?·\u037e\u0387।॥|،؛؟۔。、，．！？：；።፣፤༎།׃"“”‘’«»„]+|[\s.,;:!?·\u037e\u0387।॥|،؛؟۔。、，．！？：；።፣፤༎།׃"“”‘’«»„]+$/g;
   const bare = (t) => trim(t).replace(EDGE, '') || trim(t);
+  // the last word of the text before a place, for post X: the word itself, not the text shortened to first…last
+  const lastWordOf = (t) => bare(trim(t).split(' ').pop() || '');
 
   /* One entry, printed. -> string */
   App_.format = function (ed, e, opts) {
@@ -274,14 +276,14 @@
     }
     if (e.kind === 'addition') {
       // after the word before it, or, at the start of a block, before the word after it; once for all the additions
-      const before = bare(shorten(e.prev || '').split(' ').pop() || ''), after = bare((e.next || '').split(' ')[0] || '');
+      const before = lastWordOf(e.prev), after = bare((e.next || '').split(' ')[0] || '');
       const where = before ? ab.post + ' ' + before : after ? ab.ante + ' ' + after : ab.post + ' …';
       bits.push(where + ' ' + ab.add + ' ' + merged(e.readings).map((r) => (r.star ? r.star : bare(r.text)) + ' ' + sig(r.wits)).join('; '));
     } else {
       const shown = negative && lemWho === sig(e.lemWits) ? '' : lemWho;
       const rdgs = merged(e.readings).map((r) => (r.text ? hy(pr(r.text)) : ab.om) + ' ' + sig(r.wits));
       // a word deleted, with nothing left in its place: placed by the word before it
-      const lastWord = bare(shorten(e.prev || '').split(' ').pop() || '');
+      const lastWord = lastWordOf(e.prev);
       bits.push((lem || (lastWord ? ab.post + ' ' + lastWord : '—')) + ' ]' + (shown ? ' ' + shown + (rdgs.length ? ';' : '') : '') + (rdgs.length ? ' ' + rdgs.join('; ') : ''));
     }
     for (const a of e.ac) bits.push((a.text ? hy(a.text) : ab.om) + ' ' + a.wit + '<sup>' + ab.ac + '</sup>');
@@ -305,7 +307,7 @@
     const S = e.sole, wit = e.lemWits[0] || (ed.witnesses[0] && ed.witnesses[0].siglum) || '';
     const acText = e.ac.length ? trim(e.ac[0].text) : '';
     const pc = (f) => S.pc.includes(f), ac = (f) => S.ac.includes(f);
-    const lastWord = bare(shorten(e.prev || '').split(' ').pop() || '');
+    const lastWord = lastWordOf(e.prev);
     const at = lem || (lastWord ? ab.post + ' ' + lastWord : '—');
     const placeKey = { above: 'addAbove', below: 'addBelow', margin: 'addMarg', inline: 'addInline' }[S.place] || 'addInline';
     const wasOm = acText ? hy(acText) : ab.om;
