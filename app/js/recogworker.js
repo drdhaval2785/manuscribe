@@ -12,6 +12,7 @@
    start(bundle)             -> {read(page, layout, opts, onProgress) -> Promise<result>, close(), backends}
      bundle  {ortJs: the bundle's text, wasm: ArrayBuffer, gpu: whether to try WebGPU,
               models: {segmenter, recogniser, spacer: ArrayBuffer} (spacer only where it is kept), P, chars, S, threshold,
+              recipe, how: an adapted recogniser's `prepare` and `decode` (null for Manuscribe's own),
               spacerLength: the fixed length of a spacer exported at one, else null,
               lm: [{name, weight, data: the model's file, gzipped}] or null (RecogLM reads them; lines are then
               read with the language model)}
@@ -68,7 +69,8 @@
           const seg = await session('segmenter'), rec = await session('recogniser');
           const nets = {
             segment: async (x, h, W) => (await seg.run({ x: new ort.Tensor('float32', x, [1, 1, h, W]) })).y.data,
-            recognise: async (x, h, w) => { const y = (await rec.run({ x: new ort.Tensor('float32', x, [1, 1, h, w]) })).y; return { data: y.data, T: y.dims[1], C: y.dims[2] }; },
+            // the output as the network gives it: RecogPage puts it in (T, C) order by the pack's `decode` (RecogRead.toTC)
+            recognise: async (x, h, w) => { const y = (await rec.run({ x: new ort.Tensor('float32', x, [1, 1, h, w]) })).y; return { data: y.data, dims: y.dims }; },
           };
           if (opts && opts.space && cfg.models.spacer) {         // no spacer kept: the lines come unspaced
             const sp = await session('spacer'), RS = self.ME.RecogSpace;
@@ -76,7 +78,7 @@
             else nets.space = RS.ortNetwork(ort, sp, cfg.S, null);
           }
           const res = await self.ME.RecogPage.run({ data: new Uint8Array(page.data), width: page.width, height: page.height, channels: page.channels }, layout, nets,
-            { P: cfg.P, chars: cfg.chars, S: cfg.S, threshold: cfg.threshold, lm: cfg.lmModel || null },
+            { P: cfg.P, chars: cfg.chars, S: cfg.S, threshold: cfg.threshold, lm: cfg.lmModel || null, recipe: cfg.recipe || null, how: cfg.how || null },
             Object.assign({}, opts, { progress: (stage, k, n) => self.postMessage({ progress: { stage, k, n } }) }));
           res.backends = Object.assign({}, backends);
           self.postMessage({ done: true, result: res });
@@ -119,7 +121,7 @@
     });
     const models = bundle.models;
     const lm = bundle.lm || null;
-    const ready = ask({ init: { wasm: bundle.wasm, gpu: !!bundle.gpu, models, P: bundle.P, chars: bundle.chars, S: bundle.S, threshold: bundle.threshold, spacerLength: bundle.spacerLength || null, sessionOptions: bundle.sessionOptions || null, lm } },
+    const ready = ask({ init: { wasm: bundle.wasm, gpu: !!bundle.gpu, models, P: bundle.P, chars: bundle.chars, S: bundle.S, threshold: bundle.threshold, spacerLength: bundle.spacerLength || null, sessionOptions: bundle.sessionOptions || null, lm, recipe: bundle.recipe || null, how: bundle.how || null } },
       [bundle.wasm].concat(Object.values(models), (lm || []).map((c) => c.data)));
     const api = {
       ready,

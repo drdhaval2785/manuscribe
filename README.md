@@ -1234,6 +1234,16 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   leave out their language model and word spacer; where no pack reads the script, Settings says so. A pack for
   another script (Greek, Hebrew, or Japanese written in columns) needs no change to Manuscribe, only its publishing on
   a site of the same form; each pack names its language and script in the site's index.
+- **A pack for each script, kept side by side.** A pack fetched for one language and script leaves the others in the
+  browser; Settings shows the pack of the language and script chosen, and lists the others kept, each with its own
+  **Remove**. A manuscript is read with the pack of its language and script (Manuscript tab), else with one of its
+  script (Old French with the Latin pack), else Manuscribe asks first, as before. Files two packs share (the runtime,
+  Manuscribe's segmenter) are kept once and not fetched again.
+- **Outside models.** A pack may hold a model someone else made and published, adapted for Manuscribe: the Latin
+  pack's recogniser is CATMuS Medieval 1.6.0 (Old and Middle French, Latin, Spanish and Italian manuscripts, 8th–16th
+  century; graphemic, its abbreviations not resolved), converted from kraken to ONNX. Such a model keeps its makers'
+  licence, which Settings shows with their names and where they published it, and each line is made ready as they
+  made theirs (its own height and padding) before it is read. About the pack says so.
 - **Nothing is sent anywhere.** Reading a page needs nothing from anyone.
 - **Helping to train the models is your choice, per manuscript.** If you tick, in Settings › Recognition, that you
   wish to be asked, Manuscribe asks for each manuscript you read here whether its corrected lines may be used to train

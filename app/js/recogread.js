@@ -13,10 +13,16 @@
                                         that point moved v - above + 0.5 px along the normal; each pixel read from the
                                         page by bilinear interpolation (white outside), rounded half to even
    cut(page, w, h, ch, baseline, outline, P)   the row's line image (P: pipeline.json)
-   input(crop, P)                       -> {data: Float32Array, width, height}: grey, scaled to the recogniser's
-                                        height (PIL's bilinear), ink high (1 - grey / 255 in float32)
-   decode(logits, T, C, chars)          greedy CTC: the best class of every column, repeats and blanks (class 0)
-                                        dropped -> {text, conf}: conf the mean probability of the classes kept, in %
+   input(crop, P, recipe)               -> {data: Float32Array, width, height}: grey, scaled to the recogniser's
+                                        height (PIL's bilinear), ink high (1 - grey / 255 in float32); an adapted
+                                        model's recipe (its manifest's `prepare`: msocr/adapt.py) gives its own
+                                        height and stride, and `pad` px of white (0) on each side
+   toTC(y, how)                         a recogniser's output as {data, T, C}: Manuscribe's own give (1, T, C);
+                                        kraken's (1, C, 1, T) (`how.layout` NC1T: the manifest's `decode`)
+   decode(logits, T, C, chars, how)     greedy CTC: the best class of every column, repeats and blanks (class 0, or
+                                        `how.blank`) dropped -> {text, conf}: conf the mean probability of the classes
+                                        kept, in %; letters that come decomposed (`how.normal` NFD) are composed (NFC),
+                                        a composed letter given the least probability of its parts
    The page is the page's pixels as read (grey, RGB or RGBA: `ch` values a pixel), not the grey page: the reference
    cuts the colour page and turns the line image grey afterwards. */
 (window.ME.recogModule = window.ME.recogModule || function (f) { (window.ME.recogSources = window.ME.recogSources || []).push(f); f(window.ME); })(function (ME) {
@@ -117,38 +123,75 @@
     return cutLine(page, w, h, ch, baseline, above, below, P.cutter.smooth);
   }
 
-  function input(crop, P) {
-    const R = ME.RecogImage;
+  function input(crop, P, recipe) {
+    const R = ME.RecogImage, r = recipe || {};
     const g = crop.channels === 1 ? crop.data : R.grey(crop.data, crop.width, crop.height, crop.channels);
-    const [rw, rh] = R.recogniserSize(crop.width, crop.height, P.recogniser.height, P.recogniser.stride);
+    const [rw, rh] = R.recogniserSize(crop.width, crop.height, r.height || P.recogniser.height, r.stride || P.recogniser.stride);
     const small = R.resize(g, crop.width, crop.height, rw, rh);
-    const data = new Float32Array(rw * rh);
-    for (let i = 0; i < data.length; i++) data[i] = Math.fround(1 - Math.fround(small[i] / 255));
-    return { data, width: rw, height: rh };
+    const pad = r.pad || 0, W = rw + 2 * pad;
+    const data = new Float32Array(W * rh);          // the padding white: 0 once the ink is high
+    for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) data[y * W + pad + x] = Math.fround(1 - Math.fround(small[y * rw + x] / 255));
+    return { data, width: W, height: rh };
+  }
+
+  // y: {data, dims} as ONNX Runtime gives it, or {data, T, C} already
+  function toTC(y, how) {
+    if (y.T !== undefined) return y;
+    const d = y.dims;
+    if (!how || how.layout !== 'NC1T') return { data: y.data, T: d[1], C: d[2] };
+    const C = d[1], T = d[3], out = new Float32Array(T * C);
+    for (let c = 0; c < C; c++) for (let t = 0; t < T; t++) out[t * C + c] = y.data[c * T + t];
+    return { data: out, T, C };
+  }
+
+  // decomposed letters composed, each composed cluster (a letter and the marks after it) given the least of its parts'
+  // digits; where composing the clusters one by one is not composing the whole (never in Latin), the whole is composed
+  // and every letter given the line's least
+  function compose(r) {
+    const nfc = r.text.normalize('NFC');
+    if (nfc === r.text) return r;
+    let text = '', letters = '', pcts = '', at = 0;
+    for (const cl of r.text.match(/\P{M}\p{M}*|\p{M}+/gu) || []) {
+      const n = cl.length, l = r.letters.slice(at, at + n), p = [];
+      for (let k = 0; k < n; k++) p.push(r.pcts.slice(2 * (at + k), 2 * (at + k) + 2));
+      const c = cl.normalize('NFC');
+      text += c;
+      letters += (l.length ? [...l].sort()[0] : '0').repeat(c.length);
+      pcts += (p.length ? p.sort()[0] : '00').repeat(c.length);
+      at += n;
+    }
+    if (text !== nfc) {
+      const lo = [...r.letters].sort()[0] || '0', plo = (r.pcts.match(/../g) || ['00']).sort()[0];
+      return Object.assign({}, r, { text: nfc, letters: lo.repeat(nfc.length), pcts: plo.repeat(nfc.length) });
+    }
+    return Object.assign({}, r, { text, letters, pcts });
   }
 
   // -> {text, conf: the mean probability of its letters in %, letters: each letter's probability in tenths, a digit
   // for each UTF-16 unit of the letter ('0': under 0.1 ... '9': 0.9 and over), so that letters[k] goes with text[k],
   // pcts: the same in whole per cent, two digits for each unit ('00' ... '99', 99 also for 100 %), pcts[2k, 2k+2] with text[k]}
-  function decode(logits, T, C, chars) {
-    let text = '', sum = 0, kept = 0, prev = 0, letters = '', pcts = '';
+  function decode(logits, T, C, chars, how) {
+    const blank = (how && how.blank) || 0;
+    let text = '', sum = 0, kept = 0, prev = blank, letters = '', pcts = '';
     for (let t = 0; t < T; t++) {
       const o = t * C;
       let best = 0;
       for (let c = 1; c < C; c++) if (logits[o + c] > logits[o + best]) best = c;
-      if (best !== prev && best !== 0) {
+      if (best !== prev && best !== blank) {
         let z = 0;
         for (let c = 0; c < C; c++) z += Math.exp(logits[o + c] - logits[o + best]);
-        text += chars[best - 1];
+        const ch = chars[best > blank ? best - 1 : best];
+        text += ch;
         sum += 1 / z;
         kept++;
-        letters += String(Math.min(9, Math.floor(10 / z))).repeat(chars[best - 1].length);
-        pcts += String(Math.min(99, Math.floor(100 / z))).padStart(2, '0').repeat(chars[best - 1].length);
+        letters += String(Math.min(9, Math.floor(10 / z))).repeat(ch.length);
+        pcts += String(Math.min(99, Math.floor(100 / z))).padStart(2, '0').repeat(ch.length);
       }
       prev = best;
     }
-    return { text, conf: 100 * (kept ? sum / kept : 0), letters, pcts };
+    const r = { text, conf: 100 * (kept ? sum / kept : 0), letters, pcts };
+    return how && how.normal === 'NFD' ? compose(r) : r;
   }
 
-  ME.RecogRead = { bandOf, cutLine, cut, input, decode, pairwise };
+  ME.RecogRead = { bandOf, cutLine, cut, input, toTC, decode, compose, pairwise };
 });

@@ -40,7 +40,12 @@
   // the layouts whose blocks the segmenter finds, by Manuscribe's own names (Model.LAYOUTS: 'pancapatha'; the
   // reference's name for it, 'panchapatha', is RecogPage.layoutOf's, and is what a contributed side says)
   const READ_LAYOUTS = ['linear', 'tripatha', 'pancapatha'];
-  const runOf = (man, k) => { const s = (man.models[k] && man.models[k].source) || ''; return s.split('/').slice(-2, -1)[0] || k; };
+  // a model's run: Manuscribe's own name it by the folder it was trained in; an adapted one by its source's name
+  const runOf = (man, k) => {
+    const mod = man.models[k], s = mod && mod.source;
+    if (s && typeof s === 'object') return s.name || mod.run || k;
+    return (mod && mod.run) || String(s || '').split('/').slice(-2, -1)[0] || k;
+  };
 
   // the licences of a pack's weights, from its manifest: one, or each model's (packs made before 27 November 2026 name
   // none per model: CC BY-SA 4.0 throughout)
@@ -219,7 +224,7 @@
     if (w && w.pack === m.pack && w.date === m.date) { clearTimeout(w.idle); return w; }
     if (w) w.api.close();
     RV._worker = null;
-    const bundle = await Pack().load();
+    const bundle = await Pack().load(Pack().tagOf(m.manifest));
     const api = ME.RecogWorker.start(bundle);
     const entry = { api, pack: m.pack, date: m.date, P: bundle.P, lm: !!bundle.lm, spacer: !!bundle.spacer, gpu: !!bundle.gpu };
     try { await api.ready; } catch (err) { api.close(); throw err; }
@@ -358,9 +363,14 @@
     return { sides, replace: new Set(high.map((e) => e.label)) };
   }
 
+  // the pack that reads this manuscript: its language and script's, else one of its script, else the Sanskrit pack
+  // (which asks first: it would read the lines as Devanagari) -> the record, or null
+  const packOf = async (p) => (await Pack().installedFor(tagOf(p) || Pack().TAG0)) || (await Pack().installed()) || (await Pack().installedAll())[0] || null;
+  RV.packOf = packOf;
+
   // no pack yet: say where it comes from -> false
   async function needPack() {
-    if (await Pack().installed()) return true;
+    if ((await Pack().installedAll()).length) return true;
     const go = await UI.modal({ title: 'Recognise folio sides', body: U.el('p', null, 'There is no recognition pack in this browser yet. Settings › Recognition fetches one, once (it shows what each part takes; the language model and the word spacer may be left out), or reads one from a folder on disk.'),
       buttons: [{ label: 'Close', value: false, kind: 'ghost' }, { label: 'Settings…', value: true, kind: 'primary' }] });
     if (go) App().showSettings('recognition');
@@ -382,10 +392,11 @@
     if (!await needPack()) return;
     if (!ME.PdfView.doc) { U.toast('The PDF is not open', 'warn'); return; }
     if (await busy()) return;
-    const m = await Pack().installed(), man = m.manifest;
-    // a pack reads one language and script: another's manuscript would be read as if it were in them
+    const m = await packOf(p), man = m.manifest;
+    // a pack reads one script: another script's manuscript would be read as if it were in it (a language of the same
+    // script is read without asking: its letters are the script's, and only its language model is another's)
     const want = man.script, have = tagOf(p);
-    if (want && have && want !== have && !await UI.confirm('This recognition pack reads ' + want + ' (language-script); this manuscript is marked ' + have + ' in its Manuscript tab. Its lines would be read as if they were in ' + want + '. Read it all the same?', { title: 'Another language or script', ok: 'Read all the same' })) return;
+    if (want && have && want.split('-')[1] !== have.split('-')[1] && !await UI.confirm('This recognition pack reads ' + want + ' (language-script); this manuscript is marked ' + have + ' in its Manuscript tab. Its lines would be read as if they were in ' + want + '. Read it all the same?', { title: 'Another language or script', ok: 'Read all the same' })) return;
     const prefs = Pack().prefs(), e0 = A.entries[A.idx], left = A.entries.length - A.idx;
     const count = U.el('input', { type: 'number', min: '1', max: String(left), value: '1', 'aria-label': 'Folio sides', 'data-recog': 'count' });
     const hasSp = Pack().hasPart(m, 'spacer');
@@ -415,7 +426,7 @@
     if (await busy()) return null;
     const all = A.entries.filter((e) => !e.orphan && e.pdfPage), at = Math.max(0, all.indexOf(A.entries[A.idx]));
     const sides = all.slice(at).concat(all.slice(0, at));
-    const prefs = Pack().prefs(), hasSp = Pack().hasPart(await Pack().installed(), 'spacer');
+    const prefs = Pack().prefs(), hasSp = Pack().hasPart(await packOf(A.project), 'spacer');
     let space = hasSp && prefs.space !== false;
     if (!opts || opts.ask !== false) {
       const sp = U.el('input', { type: 'checkbox', checked: space, disabled: !hasSp, 'data-recog': 'space' });
@@ -434,7 +445,7 @@
   RV.offerWhole = async function () {
     const A = App(), p = A && A.project;
     if (!p) return;
-    const m = await Pack().installed();
+    const m = await packOf(p);
     const v = await UI.modal({ title: 'Read this manuscript?', className: 'recog-offer-dialog', body: U.el('div', null,
       U.el('p', null, m ? 'The recognition models in this browser can read every folio side of it: the first now, the rest in the background while you work. Their lines come in as proposed lines, to be read and accepted; each side read is marked “OCR: recognised, not yet read”, and its blocks are taken from the rows found, so that calibrating by hand is needed only where they are wrong.'
         : 'Manuscribe can read every folio side of it with recognition models that run in this browser, once they are fetched: Settings › Recognition (once; it shows the size of each part).'),
@@ -504,7 +515,7 @@
 
   // the sides looked at (segmented, their blocks found, nothing read) -> the verdict, with the sides; null if stopped
   RV.surveyLayout = async function (p) {
-    const A = App(), m = await Pack().installed(), man = m.manifest;
+    const A = App(), m = await packOf(p), man = m.manifest;
     const sides = surveySides(p, A.entries, RV.SURVEY.sides);
     if (sides.length < Math.max(1, RV.SURVEY.min)) return null;
     const say = U.el('p', { class: 'help', 'data-recog': 'survey-status' }, 'Starting the models…');
@@ -610,7 +621,7 @@
      A side proofread already is left as it is unless its editor said to replace it; a change of project or of PDF stops
      it. -> {total, done, placed, skipped, stopped, error} */
   RV.background = async function (p, sides, opts) {
-    const A = App(), m = await Pack().installed();
+    const A = App(), m = await packOf(p);
     if (!m || !sides.length || RV.bg) return null;
     const man = m.manifest, doc = ME.PdfView.doc;
     const bg = RV.bg = { p, total: sides.length, done: 0, placed: 0, skipped: [], stopped: false, error: null };
@@ -657,7 +668,7 @@
 
   // read these sides and propose their lines -> {placed, skipped, lost, sides, stopped, error}
   RV.run = async function (p, sides, opts) {
-    const A = App(), m = await Pack().installed(), man = m.manifest;
+    const A = App(), m = await packOf(p), man = m.manifest;
     const say = U.el('p', { class: 'help', 'data-recog': 'status' }, 'Starting the models…');
     const bar = U.el('progress', { max: 1, value: 0 });
     let close = null, finished = false, stopped = false;
@@ -936,7 +947,7 @@
       return null;
     }
     if (cfg.wordings && !cfg.wordings.includes(rec.wording)) { U.toast('The models’ site no longer takes contributions given on this consent’s wording (' + rec.wording + '): answer the question again in the Manuscript tab', 'warn', 9000); return null; }
-    const inst = await Pack().installed();
+    const inst = await packOf(p);
     const H = (inst && inst.manifest.page_height && inst.manifest.page_height.median) || 685;
     const sides = [];
     for (const x of chosenSides) sides.push(await sideImage(p, x.e, x.s, H));
@@ -1081,10 +1092,23 @@
     return card;
   }
 
+  // the recogniser in About the pack: Manuscribe's own with its lineage; an adapted one with where it was published,
+  // its licence and its makers
+  function recogniserItem(man, size, lineage) {
+    const rec = man.models.recogniser, s = rec.source;
+    if (s && typeof s === 'object') {
+      return U.el('li', { 'data-part': 'recogniser' }, 'Recogniser ' + (s.name || runOf(man, 'recogniser')) + size + ', an outside model adapted for Manuscribe (' + (s.licence || rec.licence || '') + '): ',
+        s.homepage ? U.el('a', { href: s.homepage, target: '_blank', rel: 'noopener' }, s.homepage) : '', s.credit ? '. ' + s.credit + '.' : '.');
+    }
+    return U.el('li', { 'data-part': 'recogniser' }, 'Recogniser ' + runOf(man, 'recogniser') + size + (lineage ? ', trained ' + lineage : '') + '. It reads the hands it learned from well, others poorly.');
+  }
+
   RV.settingsPanel = function () {
     const host = U.el('div', { class: 'recog-settings', 'data-recog': 'settings' });
     const draw = async () => {
-      const m = await Pack().installed(), prefs = Pack().prefs();
+      // the pack shown is the one for the language and script chosen below (sa-Deva unless another was chosen)
+      const prefs = Pack().prefs(), want0 = RV.TAG.test(prefs.want || '') ? prefs.want : Pack().TAG0;
+      const m = await Pack().installedFor(want0), all = await Pack().installedAll();
       host.innerHTML = '';
       const status = U.el('div', { class: 'recog-status', 'data-recog': 'installed' });
       // what each part of the installed pack is, and what it learned from: at the foot of the panel, under About the pack
@@ -1100,18 +1124,25 @@
         const hasLm = Pack().hasPart(m, 'lm');
         const useLm = U.el('input', { type: 'checkbox', checked: prefs.lm !== false, 'data-recog': 'use-lm', onchange: () => { Pack().savePrefs({ lm: useLm.checked }); RV.stop(); } });
         status.append(
-          U.el('p', null, U.el('strong', null, man.pack), ' · ' + MB(m.bytes) + ' in this browser · installed ' + m.date.slice(0, 10) + ' · from ' + (m.source === 'files' ? 'files on disk' : m.source)),
+          U.el('p', null, U.el('strong', null, man.pack), ' · reads ' + tagName(Pack().tagOf(man)) + ' · ' + MB(m.bytes) + ' in this browser · installed ' + m.date.slice(0, 10) + ' · from ' + (m.source === 'files' ? 'files on disk' : m.source)),
           hasLm ? U.el('label', { class: 'field checkbox' }, useLm, U.el('span', null, 'Read with the language model (untick to read letter by letter, as the recogniser sees them)')) : null);
         partsBox.append(
           U.el('ul', { class: 'help' },
             U.el('li', { 'data-part': 'segmenter' }, 'Segmenter ' + runOf(man, 'segmenter') + size('segmenter') + (segMs ? ', learned from ' + segMs + ' manuscripts' : '')),
-            U.el('li', { 'data-part': 'recogniser' }, 'Recogniser ' + runOf(man, 'recogniser') + size('recogniser') + (lineage ? ', trained ' + lineage : '') + '. It reads the hands it learned from well, others poorly.'),
+            recogniserItem(man, size('recogniser'), lineage),
             !(man.lm && man.lm.components) ? U.el('li', null, 'No language model in this pack: lines are read letter by letter, as the recogniser sees them.')
               : hasLm ? U.el('li', { 'data-part': 'lm' }, 'Language model' + size('lm') + ': ' + man.lm.components.map((c) => c.name + ' (' + (c.order || 6) + '-gram of ' + (c.letters ? Math.round(c.letters / 1e6 * 10) / 10 + ' M letters' : 'text') + ', weight ' + c.weight + ')').join(' and ') + '. A doubtful letter is settled by how Sanskrit runs.') : left('lm'),
-            Pack().hasPart(m, 'spacer') ? U.el('li', { 'data-part': 'spacer' }, 'Word spacer ' + runOf(man, 'spacer') + size('spacer') + (cards('spacer').texts ? ', learned from ' + cards('spacer').texts : '')) : left('spacer'),
+            !man.models.spacer ? U.el('li', null, 'No word spacer in this pack.')
+              : Pack().hasPart(m, 'spacer') ? U.el('li', { 'data-part': 'spacer' }, 'Word spacer ' + runOf(man, 'spacer') + size('spacer') + (cards('spacer').texts ? ', learned from ' + cards('spacer').texts : '')) : left('spacer'),
             U.el('li', { 'data-part': 'runtime' }, 'ONNX Runtime Web ' + m.runtime.version + size('runtime') + ' (' + m.runtime.licence + '), ' + (m.runtime.variant === 'webgpu' ? 'with WebGPU' : 'WebAssembly only')),
             U.el('li', null, 'Weights under ' + licencesOf(man) + '.')));
-      } else status.append(U.el('p', null, 'No recognition pack in this browser yet.'));
+      } else status.append(U.el('p', null, 'No recognition pack for ' + tagName(want0) + ' in this browser yet.'));
+      // the packs kept for other languages and scripts, each with its own Remove
+      const otherPacks = all.filter((r) => !m || r.id !== m.id);
+      if (otherPacks.length) status.append(U.el('div', { class: 'recog-others', 'data-recog': 'other-packs' },
+        U.el('p', { class: 'help' }, 'Also in this browser:'),
+        U.el('ul', { class: 'help' }, otherPacks.map((r) => U.el('li', { 'data-pack': r.pack }, r.pack + ' · reads ' + tagName(Pack().tagOf(r.manifest)) + ' · ' + MB(r.bytes) + ' ',
+          U.el('button', { class: 'btn small ghost', 'data-action': 'remove-other-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack ' + r.pack + ' (' + tagName(Pack().tagOf(r.manifest)) + ') from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(Pack().tagOf(r.manifest)); draw(); } } }, 'Remove'))))));
       const src = U.el('input', { type: 'text', value: Pack().source(), 'aria-label': 'Site of the recognition packs', 'data-recog': 'source' });
       // the language and script of the manuscripts to read: every one of ISO, Sanskrit in Devanagari first and by default
       const L = ME.Langs, [l0, s0] = (RV.TAG.test(prefs.want || '') ? prefs.want : 'sa-Deva').split('-');
@@ -1121,8 +1152,8 @@
       const wantTag = () => wLang.value + '-' + wScript.value;
       wLang.value = L.langName(l0) !== l0 ? l0 : L.FIRST;
       fillScripts(s0);
-      wLang.addEventListener('change', () => { fillScripts(null); Pack().savePrefs({ want: wantTag() }); check(); });
-      wScript.addEventListener('change', () => { Pack().savePrefs({ want: wantTag() }); check(); });
+      wLang.addEventListener('change', () => { fillScripts(null); Pack().savePrefs({ want: wantTag() }); draw(); });
+      wScript.addEventListener('change', () => { Pack().savePrefs({ want: wantTag() }); draw(); });
       const list = U.el('div', { class: 'recog-list', 'data-recog': 'packs' });
       const bar = U.el('progress', { max: 1, value: 0, hidden: true }), say = U.el('p', { class: 'help', 'data-recog': 'progress' });
       const progress = (pr) => { bar.hidden = false; bar.value = pr.total ? pr.got / pr.total : 0; say.textContent = pr.name + ' · ' + MB(pr.got) + (pr.total ? ' of ' + MB(pr.total) : ''); };
@@ -1211,7 +1242,7 @@
           U.el('button', { class: 'btn small', 'data-action': 'check-packs', onclick: check }, 'Read the site again'),
           U.el('button', { class: 'btn small ghost', onclick: () => fromFiles(false) }, 'Read a pack from a folder…'),
           U.el('button', { class: 'btn small ghost', 'data-action': 'pack-files', title: 'A pack’s manifest.json and the models you want from it (segmenter, recogniser, language model, word spacer): a part left out is kept if this browser has it already. Every file is checked against the manifest, so that the parts of two packs are never mixed', onclick: () => fromFiles(true) }, 'Choose model files…'),
-          m ? U.el('button', { class: 'btn small ghost', 'data-action': 'remove-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(); draw(); } } }, 'Remove') : null),
+          m ? U.el('button', { class: 'btn small ghost', 'data-action': 'remove-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack ' + m.pack + ' (' + tagName(Pack().tagOf(m.manifest)) + ') from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(Pack().tagOf(m.manifest)); draw(); } } }, 'Remove') : null),
         list, bar, say,
         U.el('label', { class: 'field' }, U.el('span', null, 'How the models run'), backend),
         U.el('label', { class: 'field recog-doubt' }, U.el('span', null, 'Mark the letters the model was unsure of, in lines proposed and not yet changed or accepted: ', dOut), doubt),

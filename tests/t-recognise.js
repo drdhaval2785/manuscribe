@@ -165,13 +165,14 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       const f = (w) => { const r = ME.RecogView.packsFor(idx, w); return [r.latest, (r.older || []).map((p) => p.id).join(''), r.sameLanguage].join(':'); };
       out.packsFor = [f('sa-Deva'), f('mr-Deva'), f('he-Hebr'), f('ar-Arab')].join(' ');
       return out;
-    }, url, index.packs.length - 1);
+    }, url, index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length - 1);
     T.check('Settings asks the language and script of the manuscripts, from every language and script of ISO, Sanskrit in Devanagari first and chosen; each pack says what it reads', panel.want.lang === 'sa' && panel.want.script === 'Deva' && panel.want.first === 'sa,Deva' && panel.want.langs > 600 && panel.want.scripts > 150 && /reads Sanskrit in Devanagari/.test(panel.want.head), panel.want);
     T.check('a language whose script no pack reads (Hebrew) says so, and is remembered; Sanskrit again brings the pack back', panel.want.hebrew.script === 'Hebr' && panel.want.hebrew.none && panel.want.hebrew.saved === 'he-Hebr' && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
     T.check('the packs for a language and script: those made for it, the newest first, else those of its script (Marathi: the Sanskrit and Hindi packs of Devanagari, newest first); none for Arabic', panel.packsFor === 'd:a:true d:ba:false c::true ::false', panel.packsFor);
     T.check('Settings shows the newest pack first, with its five parts, the runtime, segmenter and recogniser required, all installed (' + panel.total + ')',
       panel.pack === index.latest && panel.newest && panel.rows === 4 + (nLm ? 1 : 0) && panel.fixed.join() === 'runtime,segmenter,recogniser' && panel.button === 'Installed' && panel.total.includes((added.total / 1e6).toFixed(1) + ' MB'), panel);
-    T.check('the older packs only when “Older models” is opened (' + (index.packs.length - 1) + ')', panel.olderClosed && panel.olderCards === index.packs.length - 1, panel);
+    const ownPacks = index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length;
+    T.check('the older packs of the language and script chosen only when “Older models” is opened (' + (ownPacks - 1) + ')', panel.olderClosed && panel.olderCards === ownPacks - 1, panel);
     T.check('an optional part unticked in an installed pack is let go by the button', panel.untick === 'Install the parts ticked', panel);
     // how the models run: WebGPU where the browser has it, but in Safari's engine WebAssembly unless WebGPU is chosen; a
     // worker on WebAssembly alone is closed when idle, one on WebGPU kept
@@ -269,7 +270,7 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       const pk = await get(packFiles);
       const kept = await ME.RecogPack.installFiles(pk);                  // the runtime is in this browser already
       const out = { kept: kept.pack, keptFetched: kept.fetched, keptParts: kept.parts };
-      await ME.RecogPack.remove();
+      await ME.RecogPack.remove('*');                                    // every pack, and so the runtime
       try { await ME.RecogPack.installFiles(pk); out.alone = 'kept'; } catch (e) { out.alone = e.code; out.msg = e.message; }
       const rec = await ME.RecogPack.installFiles(pk.concat(await get(distFiles)));
       out.withDist = rec.pack;
@@ -804,6 +805,54 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
           && pan.from === 'recognition' && pan.read.every((b) => pan.found.includes(b)) && pan.level === 'ocr', pan);
       T.check('a pañcapāṭha side with its five blocks drawn on it, each holding the lines it was given, is one the segmenter learns from, its layout named as manuscript_ocr names it (panchapatha)',
         !pan.side.why && pan.side.layout === 'panchapatha' && Object.keys(pan.side.boxes).length === 5, pan.side);
+    }
+
+    // ---- a pack for each language and script: an outside model adapted (the site's la-Latn pack, CATMuS Medieval)
+    // kept beside the Sanskrit pack, its own files under its own names, what the two share copied and not fetched
+    const adapted = index.packs.find((p) => p.origin === 'adapted' && p.script === 'la-Latn');
+    if (!adapted) T.skip('a pack for each language and script', 'the site has no adapted la-Latn pack (manuscript_ocr: python -m msocr.adapt kraken …)');
+    else {
+      const aman = JSON.parse(fs.readFileSync(path.join(SITE, adapted.manifest), 'utf8'));
+      const wantFetched = aman.models.recogniser.bytes + aman.files[aman.models.recogniser.chars].bytes;
+      const multi = await page.evaluate(async (url, id) => {
+        const P = ME.RecogPack, out = {};
+        if (!await P.installed()) await P.install(url);                // the Sanskrit pack, as the steps before leave it
+        const sa = await P.installed();
+        const rec = await P.install(url, id);
+        const all = await P.installedAll();
+        out.kept = all.map((r) => P.tagOf(r.manifest)).sort().join();
+        out.fetched = rec.fetched;
+        out.ownKeys = rec.keys.filter((k) => k.startsWith('pack:la-Latn/')).length;
+        out.saKeys = sa.keys.filter((k) => k.startsWith('pack/')).length;
+        out.forOldFrench = ((await P.installedFor('fro-Latn')) || {}).pack;
+        out.forSanskrit = ((await P.installedFor('sa-Deva')) || {}).pack === sa.pack;
+        out.forHebrew = await P.installedFor('he-Hebr');
+        const b = await P.load('la-Latn');
+        out.bundle = { tag: b.tag, height: b.recipe && b.recipe.height, pad: b.recipe && b.recipe.pad, layout: b.how && b.how.layout, chars: b.chars.length, spacer: b.spacer, lm: !!b.lm };
+        // Settings with Latin chosen: its pack, and the Sanskrit one among the others kept
+        const was = P.prefs().want;
+        P.savePrefs({ want: 'la-Latn' });
+        const host = ME.RecogView.settingsPanel();
+        document.body.append(host);
+        for (let k = 0; k < 100 && !host.querySelector('[data-recog="installed"] strong'); k++) await new Promise((r) => setTimeout(r, 100));
+        out.settings = { shown: (host.querySelector('[data-recog="installed"] strong') || {}).textContent, others: [...host.querySelectorAll('[data-recog="other-packs"] [data-pack]')].map((li) => li.dataset.pack),
+          recogniser: (host.querySelector('[data-recog="parts"] [data-part="recogniser"]') || {}).textContent || '' };
+        host.remove();
+        P.savePrefs({ want: was });
+        // removed: the Latin pack goes, the Sanskrit pack and the runtime they shared stay whole
+        await P.remove('la-Latn');
+        out.after = (await P.installedAll()).map((r) => P.tagOf(r.manifest)).join();
+        try { const s = await P.load(); out.saLoads = !!(s.models.segmenter && s.ortJs && s.wasm); } catch (e) { out.saLoads = e.message; }
+        return out;
+      }, url, adapted.id);
+      T.check('an outside model adapted (' + adapted.id + ') is kept beside the Sanskrit pack, under its own names; only its recogniser and its letters are fetched (' + (multi.fetched / 1e6).toFixed(1) + ' MB): the segmenter, the pipeline\'s settings and the runtime it shares are copied',
+        multi.kept === 'la-Latn,sa-Deva' && multi.fetched === wantFetched && multi.ownKeys === 4 && multi.saKeys >= 4, multi);
+      T.check('the pack for a manuscript: its language and script\'s, else its script\'s (Old French in Latin script: the Latin pack), else none', multi.forOldFrench === adapted.id && multi.forSanskrit && multi.forHebrew === null, multi);
+      T.check('the adapted pack loads with its recipe (height ' + multi.bundle.height + ', ' + multi.bundle.pad + ' px of padding) and its decoding (' + multi.bundle.layout + '), without a spacer or language model',
+        multi.bundle.tag === 'la-Latn' && multi.bundle.height === aman.models.recogniser.prepare.height && multi.bundle.pad === aman.models.recogniser.prepare.pad && multi.bundle.layout === 'NC1T' && multi.bundle.chars === aman.models.recogniser.classes - 1 && !multi.bundle.spacer && !multi.bundle.lm, multi.bundle);
+      T.check('Settings with Latin chosen shows the Latin pack, its recogniser credited to its source, and the Sanskrit pack among the others kept',
+        multi.settings.shown === adapted.id && multi.settings.others.length === 1 && /outside model adapted/.test(multi.settings.recogniser) && /CC BY 4\.0/.test(multi.settings.recogniser), multi.settings);
+      T.check('removing the Latin pack leaves the Sanskrit pack, and the runtime they shared, whole', multi.after === 'sa-Deva' && multi.saLoads === true, multi);
     }
 
     T.check('no errors in the page', !page.errors.length, page.errors);
