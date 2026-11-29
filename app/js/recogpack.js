@@ -285,7 +285,8 @@
     return keep(items, { pack: pl.pack, manifest: pl.manifest, runtime: { id: rt.id, version: rt.version, licence: rt.licence, variant: rt.variant, files: rt.files }, source: pl.source, parts: chosen.map((p) => p.part) }, onProgress);
   }
 
-  async function installFiles(list, onProgress) {
+  // opts.verify: every file chosen is checked against the manifest, kept here already or not (files chosen one by one)
+  async function installFiles(list, onProgress, opts) {
     const files = Array.from(list);
     const rel = (f) => f.webkitRelativePath || f.name;
     const dir = (p) => p.replace(/[^/]*$/, '');
@@ -296,6 +297,10 @@
       const m = await json(f).catch(() => null);
       if (m && m.pack && m.models && !usable(m) && (!best || String(m.created) > String(best.m.created))) best = { m, dir: dir(rel(f)) };
     }
+    /* Files chosen one by one may leave out the manifest where they belong to the pack installed: then its manifest is
+       theirs. Every file is checked against the manifest's checksum (keep), so that the parts of two packs, made to
+       go together (the recogniser's letters, the language model's, the pipeline's settings), are never mixed. */
+    if (!best) { const inst = await installed(); if (inst && inst.manifest && !usable(inst.manifest)) best = { m: inst.manifest, dir: '' }; }
     if (!best) throw new Error('no usable pack among these files: choose the site\'s folder, or a pack\'s files (with its manifest.json) and a runtime\'s (with its runtime.json)');
     const rtId = (best.m.needs && best.m.needs.runtime) || CODE.runtimes[0];
     const at = (path) => files.find((f) => rel(f) === path) || files.find((f) => f.name === path.split('/').pop());
@@ -334,6 +339,11 @@
     if (missing.length) throw new Error('missing: ' + missing.join(', '));
     const chosen = parts.filter((p) => p.required || p.items.every(here));
     const items = chosen.flatMap((p) => p.items);
+    if (opts && opts.verify) {
+      for (const it of items.filter((x) => x.file)) {
+        if (await sha256(await it.file.arrayBuffer()) !== it.sha256) throw new Error(it.file.name + ' is not the file the manifest of ' + best.m.pack + ' names (its checksum differs): nothing was installed. The parts of two packs are not mixed');
+      }
+    }
     items.forEach((it) => { it.get = async (on) => { const b = await it.file.arrayBuffer(); on(b.byteLength); return b; }; });
     return keep(items, { pack: best.m.pack, manifest: best.m, runtime, source: 'files', parts: chosen.map((p) => p.part) }, onProgress);
   }

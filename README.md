@@ -1161,7 +1161,10 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   The older packs are under **Older models**. Every file is checked against the checksum its manifest gives, and kept
   in this browser. The language model kept can be turned off there too. A pack can also be read from a folder on
   disk: the site's folder, or a pack's folder alone, its runtime being the one already in the browser, or found in a
-  second folder (the site's `runtime/` folder, or ONNX Runtime Web's own `dist` folder, known by its checksums).
+  second folder (the site's `runtime/` folder, or ONNX Runtime Web's own `dist` folder, known by its checksums). Or
+  file by file, with **Choose model files…**: the pack's `manifest.json` and the models wanted; a part left out stays
+  as this browser has it. Every file chosen is checked against that manifest, so the parts of two packs are never
+  mixed.
   After that recognition works offline, and from a copy of Manuscribe opened from disk.
   The panel says what each model learned from and the licence of each: from 27 November 2026 the segmenter, the
   recogniser and the language model are under CC BY-NC-SA 4.0 and the word spacer under CC BY-SA 4.0 (earlier packs

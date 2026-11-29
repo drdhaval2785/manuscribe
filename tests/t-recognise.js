@@ -259,6 +259,20 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     T.check('a pack\'s folder alone, the runtime being in this browser: kept, nothing read again', apart.kept === index.latest && apart.keptFetched === 0 && apart.keptParts.length === 4 + (nLm ? 1 : 0), apart);
     T.check('a pack\'s folder alone, no runtime anywhere: asked for the runtime\'s folder (' + (apart.msg || '') + ')', apart.alone === 'runtime', apart);
     T.check('the pack\'s folder with ONNX Runtime Web\'s own dist folder (no runtime.json): known by its checksums (' + apart.variant + ')', apart.withDist === index.latest && apart.loads, apart);
+    // ---- a pack's files chosen one by one (Choose model files…): a model alone, with no manifest, is the installed
+    // pack's; a file under a model's name that is not the pack's is refused, and the pack installed stays as it was
+    const oneByOne = await page.evaluate(async (url, packFiles) => {
+      const P = ME.RecogPack, pick = (re) => packFiles.filter((x) => re.test(x.rel.split('/').pop()));
+      const get = async (x) => new File([await (await fetch(url + x.url)).blob()], x.rel.split('/').pop());
+      const before = await P.installed();
+      const r1 = await P.installFiles(await Promise.all(pick(/^spacer\.onnx$/).map(get)), null, { verify: true });
+      let refused = null;
+      try { await P.installFiles((await Promise.all(pick(/^manifest\.json$/).map(get))).concat([new File([new Uint8Array([1, 2, 3])], 'spacer.onnx')]), null, { verify: true }); } catch (e) { refused = e.message; }
+      const after = await P.installed();
+      return { pack: r1.pack, fetched: r1.fetched, parts: r1.parts.join(), was: before.parts.join(), refused, stays: !!after && after.pack === before.pack && JSON.stringify(after.sums) === JSON.stringify(before.sums) };
+    }, url, packFiles.map((x) => ({ rel: x.rel, url: path.relative(SITE, x.abs).split(path.sep).join('/') })));
+    T.check('a pack\'s files chosen one by one: a model alone is the installed pack\'s (nothing read again); a file under a model\'s name that is not the pack\'s is refused, and the pack installed stays',
+      oneByOne.pack === index.latest && oneByOne.fetched === 0 && oneByOne.parts === oneByOne.was && !!oneByOne.refused && oneByOne.stays, oneByOne);
 
     // ---- in a project: "Recognise this side"
     const pdf = path.join(ROOT, 'linear.pdf');

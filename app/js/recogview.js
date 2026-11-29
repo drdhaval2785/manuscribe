@@ -1134,15 +1134,22 @@
         inp.addEventListener('cancel', () => resolve([]));
         inp.click();
       });
-      // a pack's folder; where the runtime is in none of its files, and not in this browser either, its folder next
-      const fromFiles = async () => {
-        const first = await pickFolder();
+      // a pack's files, one by one: its manifest.json and the models wanted (the folder's files, as one chooses them)
+      const pickFiles = () => new Promise((resolve) => {
+        const inp = U.el('input', { type: 'file', multiple: true, accept: '.json,.onnx,.gz,.mjs,.wasm' });
+        inp.addEventListener('change', () => resolve(Array.from(inp.files)));
+        inp.addEventListener('cancel', () => resolve([]));
+        inp.click();
+      });
+      // a pack's folder (or files); where the runtime is in none of its files, and not in this browser either, its folder next
+      const fromFiles = async (one) => {
+        const first = one === true ? await pickFiles() : await pickFolder();
         if (!first.length) return;
-        try { done(await Pack().installFiles(first, progress)); } catch (err) {
+        try { done(await Pack().installFiles(first, progress, { verify: one === true })); } catch (err) {
           if (err.code !== 'runtime') { fail(err); return; }
           if (!await UI.confirm(err.message + '. Choose that folder now?', { title: 'The runtime’s folder', ok: 'Choose its folder…' })) return;
           const second = await pickFolder();
-          if (second.length) Pack().installFiles(first.concat(second), progress).then(done, fail);
+          if (second.length) Pack().installFiles(first.concat(second), progress, { verify: one === true }).then(done, fail);
         }
       };
       // the way the models run: WebGPU where the browser has it, except Safari's engine, where WebAssembly unless chosen
@@ -1166,7 +1173,8 @@
         U.el('label', { class: 'field' }, U.el('span', null, 'Site'), src),
         U.el('div', { class: 'btn-row' },
           U.el('button', { class: 'btn small', 'data-action': 'check-packs', onclick: check }, 'Read the site again'),
-          U.el('button', { class: 'btn small ghost', onclick: fromFiles }, 'Read a pack from a folder…'),
+          U.el('button', { class: 'btn small ghost', onclick: () => fromFiles(false) }, 'Read a pack from a folder…'),
+          U.el('button', { class: 'btn small ghost', 'data-action': 'pack-files', title: 'A pack’s manifest.json and the models you want from it (segmenter, recogniser, language model, word spacer): a part left out is kept if this browser has it already. Every file is checked against the manifest, so that the parts of two packs are never mixed', onclick: () => fromFiles(true) }, 'Choose model files…'),
           m ? U.el('button', { class: 'btn small ghost', 'data-action': 'remove-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(); draw(); } } }, 'Remove') : null),
         list, bar, say,
         U.el('label', { class: 'field' }, U.el('span', null, 'How the models run'), backend),
