@@ -338,7 +338,7 @@
     clip.style.marginBottom = (gut ? gut.y : pad) + 'px';
     clip.style.marginLeft = clip.style.marginRight = padX === null ? 'auto' : padX + 'px';
     if (newPage || (PdfView.calibrating && PdfView.calibScale === 1) || !PdfView.guide.rect) scroller.scrollTop = Math.max(0, pad - 14);
-    pageInfo.textContent = 'PDF page ' + entry.pdfPage + ' / ' + PdfView.doc.numPages + (entry.half !== null && entry.half !== undefined ? (entry.half ? ' · lower half' : ' · upper half') : '');
+    pageInfo.textContent = 'PDF page ' + entry.pdfPage + ' / ' + PdfView.doc.numPages + (entry.half !== null && entry.half !== undefined ? ' · ' + ME.Model.halfName(entry) + ' half' : '');
     if (PdfView.cb.onPageSize) PdfView.cb.onPageSize(entry, { width: vp1.width, height: vp1.height });
     const paper = samplePaper(r, PdfView.leaf);
     if (PdfView.cb.onPaper) PdfView.cb.onPaper(paper);

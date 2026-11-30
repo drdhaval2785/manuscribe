@@ -50,8 +50,8 @@ stemmatics and print ([Editions](#editions-many-witnesses-of-one-text)).
   recognition models if you read folio sides with them (about 80 MB). After that it works offline. A copy opened from
   disk looks once a day for a newer version, and GitHub is reached only if you share an edition there.
 - **Your manuscripts stay on your computer.** Nothing is uploaded anywhere.
-- **Four layouts:** linear, tripāṭha, pañcapāṭha and interlinear. A single folio can differ from
-  the rest of the manuscript.
+- **Six layouts:** linear, tripāṭha, pañcapāṭha and interlinear, and for the codex two columns and a glossed page.
+  A single folio can differ from the rest of the manuscript.
 - **The scan follows your typing.** The current line lights up on the PDF, and both stay in the
   middle of their panes.
 - **Built-in typing schemes:** ITRANS, Harvard-Kyoto and SLP1, into Devanagari or IAST. You can
@@ -134,7 +134,9 @@ A few things come later, and are simply left out before:
   the list, Sanskrit first and chosen; a language not in it is given by its code;
 - pick the layout, and the usual number of lines in each block of a folio side, and of letters (akṣaras) in a
   line: a rough figure, for the scan to follow the letter you type; Manuscribe learns the real one from your lines;
-- say which folio the first PDF page shows, and whether each PDF page shows one or two folio sides;
+- say which folio the first PDF page shows, and whether each PDF page shows one or two folio sides: in an upper and
+  a lower half (pothis photographed two to a page), or side by side, as an opening of a book (left, then right; or,
+  for a book read from the right, as Chinese and Japanese books, right, then left);
 - list any folios missing from the manuscript, such as `7, 12-14, 20v`.
 
 **2. Calibrate.** Manuscribe offers this straight away, or use **⌖ Calibrate** above the PDF later.
@@ -241,6 +243,13 @@ line at a time; transcribing a whole manuscript is still better on a tablet or a
 | **Tripāṭha** | Main text in the middle, commentary above and below | Base text, and commentary with `<cb n="top"/>` and `<cb n="bottom"/>` |
 | **Pañcapāṭha** | Main text in the middle of the central column, between two vertical rules, with the commentary's top and bottom blocks above and below it; the left and right columns run the full height beside them, out to the edges of the leaf (no margin beyond them), their lines kept about two akṣaras off the edges on either side, in the typing area and the HTML page; read top, right, left, bottom | Base text, and commentary with a `<cb>` for each block |
 | **Interlinear** | Main text, with a line of commentary above each line | Base text, and interlinear commentary |
+| **Two columns** | One text in two columns, the left one first, then the right (a codex's 12ra and 12rb); recognition gives each column its own lines | Base text, with `<cb n="a"/>` and `<cb n="b"/>` |
+| **Glossed** | Main text in the middle with a gloss above its lines, and a gloss in the margins round it: top, left, right, bottom | Base text; interlinear gloss; marginal gloss with a `<cb>` for each block |
+
+The two layouts of the codex come from the Latin manuscripts Manuscribe's recognition was measured on (740 pages of
+HTR-United's open ground truth): a third of their pages are in two columns, a third have text in their margins, and a
+tenth are glossed between the lines and in the margins. Imported TEI with `<cb n="a"/>` and `<cb n="b"/>` is read as
+two columns, and with an interlinear gloss and marginal blocks as glossed.
 
 The default layout of the project is set in the Manuscript tab, under *Folios and numbering*. To change a single folio, use the Folio
 tab. You can also change the number of lines there, or on any folio with Enter on the last line of a

@@ -221,7 +221,7 @@
       for (const b of Model.LAYOUTS[t].boxes) {
         if (b === 'gloss') continue;
         const inp = inputs[b] || (inputs[b] = U.el('input', { type: 'number', min: '1', max: '80', value: values[b] || Model.DEFAULT_LINES[b] }));
-        wrap.appendChild(U.el('label', { class: 'field small' }, U.el('span', null, (t === 'interlinear' ? 'Lines of text' : Model.BOX_LABEL[b] + (b === 'main' ? '' : ' block'))), inp));
+        wrap.appendChild(U.el('label', { class: 'field small' }, U.el('span', null, (t === 'interlinear' ? 'Lines of text' : Model.boxLabel(t, b) + (['top', 'bottom', 'left', 'right'].includes(b) && !Model.LAYOUTS[t].labels ? ' block' : ''))), inp));
       }
     };
     draw(type);
@@ -303,7 +303,8 @@
     const firstPage = U.el('input', { type: 'number', min: '1', value: '1' });
     const startNo = U.el('input', { type: 'number', min: '0', value: '1' });
     const startSide = U.el('select', null, U.el('option', { value: 'r' }, 'recto (r)'), U.el('option', { value: 'v' }, 'verso (v)'), U.el('option', { value: 'p' }, 'neither: each side has its own page number'));
-    const sides = U.el('select', null, U.el('option', { value: '1' }, 'one folio side'), U.el('option', { value: '2' }, 'two folio sides (upper & lower half)'));
+    const sides = U.el('select', null, U.el('option', { value: '1' }, 'one folio side'), U.el('option', { value: '2' }, 'two folio sides (upper & lower half)'),
+      U.el('option', { value: '2lr' }, 'two folio sides side by side (an opening: left, then right)'), U.el('option', { value: '2rl' }, 'two folio sides side by side, read from the right (right, then left)'));
     const missing = U.el('input', { type: 'text', placeholder: 'e.g. 7, 12-14, 20v' });
     const numberLabel = U.el('span', null, 'is folio number');
     const numberingHelp = U.el('p', { class: 'help' });
@@ -356,7 +357,7 @@
     const p = Model.newProject({
       meta: Object.assign({ title: title.value.trim(), siglum: siglum.value.trim() }, language.value()),
       layoutType: type, lines: lines.values(), lettersPerLine: +perLine.value || 65,
-      folios: { firstPage: Math.max(1, +firstPage.value || 1), startNo: Math.max(0, +startNo.value || 0), startSide: startSide.value, sidesPerPage: +sides.value, missing: missing.value.trim() },
+      folios: { firstPage: Math.max(1, +firstPage.value || 1), startNo: Math.max(0, +startNo.value || 0), startSide: startSide.value, sidesPerPage: sides.value === '1' ? 1 : 2, halves: sides.value.slice(1) || 'tb', missing: missing.value.trim() },
       pdf: { name: file.name, bytes: file.size },
     });
     try {
@@ -831,7 +832,7 @@
     const b = box === 'gloss' ? 'main' : box;
     const pg = Model.page(p, e.label);
     const affected = [b];
-    if (Model.pageLayout(p, e.label) === 'interlinear' && b === 'main') affected.push('gloss');
+    if (Model.LAYOUTS[Model.pageLayout(p, e.label)].gloss && b === 'main') affected.push('gloss');
     const lost = affected.some((x) => (pg.boxes[x] || []).slice(n).some(TEI.hasContent));
     if (lost && !(await UI.confirm('Lines after line ' + n + ' of the ' + Model.BOX_LABEL[b].toLowerCase() + ' block contain text, which will be deleted.', { ok: 'Delete those lines', danger: true }))) return;
     if (scope === 'default') {
@@ -865,7 +866,7 @@
     const b = box === 'gloss' ? 'main' : box;
     const pg = Model.page(p, entry().label);
     const n = Model.lineCount(p, entry().label, b);
-    const boxes = Model.pageLayout(p, entry().label) === 'interlinear' && b === 'main' ? ['main', 'gloss'] : [b];
+    const boxes = Model.LAYOUTS[Model.pageLayout(p, entry().label)].gloss && b === 'main' ? ['main', 'gloss'] : [b];
     if (n <= 1 || boxes.some((x) => TEI.hasContent((pg.boxes[x] || [])[n - 1]))) return false;
     Editor.capture('command');
     pg.lines = Object.assign(pg.lines || {}, { [b]: n - 1 });
@@ -950,11 +951,12 @@
     const type = Model.pageLayout(p, e.label);
     const boxes = Model.LAYOUTS[type].boxes.filter((b) => b !== 'gloss');
     const blockText = {
-      main: type === 'linear' ? 'the block of text lines' : type === 'interlinear' ? 'the text block, including the interlinear commentary lines' : 'the central block of the main text',
+      main: type === 'linear' ? 'the block of text lines' : type === 'interlinear' ? 'the text block, including the interlinear commentary lines' : type === 'columns' ? 'the first column (the left one)' : type === 'glossed' ? 'the main text, its gloss between the lines included' : 'the central block of the main text',
+      col2: 'the second column (the right one)',
       top: 'the top block of commentary', bottom: 'the bottom block of commentary', left: 'the left block of commentary', right: 'the right block of commentary',
     };
     const steps = [{ key: 'leaf', title: 'Leaf', color: Model.BOX_COLOR.leaf, label: 'Drag a rectangle around the leaf — the folio itself, without the scanner background or page header.', short: 'Draw a box round the leaf: the folio itself.' }]
-      .concat(boxes.map((b) => ({ key: b, title: Model.BOX_LABEL[b], color: Model.BOX_COLOR[b], lines: Model.lineCount(p, e.label, b), vertical: Model.vertical(p), short: 'Draw a box tightly round ' + blockText[b] + '; then the number of lines.', label: 'Drag a rectangle tightly around ' + blockText[b] + (Model.vertical(p) ? ' (the outer edge of its first column to the outer edge of its last)' : ' (top of its first line to bottom of its last line)') + ', then check the number of lines.' })));
+      .concat(boxes.map((b) => ({ key: b, title: Model.boxLabel(type, b), color: Model.BOX_COLOR[b], lines: Model.lineCount(p, e.label, b), vertical: Model.vertical(p), short: 'Draw a box tightly round ' + blockText[b] + '; then the number of lines.', label: 'Drag a rectangle tightly around ' + blockText[b] + (Model.vertical(p) ? ' (the outer edge of its first column to the outer edge of its last)' : ' (top of its first line to bottom of its last line)') + ', then check the number of lines.' })));
     const reg = Model.regions(p, e);
     const existing = reg ? Object.assign({ leaf: reg.leaf }, reg.boxes || {}) : {};
     if (!existing.leaf) { const leaf = PdfView.detectLeaf(); if (leaf) existing.leaf = leaf; }
@@ -967,13 +969,13 @@
     const scope = await UI.modal({
       title: 'Apply calibration to…',
       body: U.el('p', null, 'Manuscripts are usually scanned consistently, so one calibration normally fits every folio side. You can recalibrate single folios later.'),
-      buttons: [{ label: 'This folio side only', value: 'page' }, { label: e.half !== null ? 'All ' + (e.half ? 'lower' : 'upper') + ' halves' : 'All folio sides', kind: 'primary', value: 'all' }],
+      buttons: [{ label: 'This folio side only', value: 'page' }, { label: e.half !== null ? 'All ' + Model.halfName(e) + ' halves' : 'All folio sides', kind: 'primary', value: 'all' }],
     });
     Model.setRegions(p, e, regions, scope === 'page' ? 'page' : 'all');
     // line counts set while calibrating: the usual count for the manuscript, or for this folio only
     const pg = Model.page(p, e.label);
     for (const [b, n0] of Object.entries(res.lines || {})) {
-      const sameBoxes = type === 'interlinear' && b === 'main' ? ['main', 'gloss'] : [b];
+      const sameBoxes = Model.LAYOUTS[type].gloss && b === 'main' ? ['main', 'gloss'] : [b];
       let last = 0;
       for (const x of sameBoxes) (pg.boxes[x] || []).forEach((l, k) => { if (TEI.hasContent(l)) last = Math.max(last, k + 1); });
       const n = Math.max(n0, last);
@@ -1233,12 +1235,12 @@
       { n: 'firstPage', label: 'First PDF page with text', type: 'number' },
       { n: 'startNo', label: Model.byPage(fo) ? 'is page number' : 'is folio number', type: 'number' },
       { n: 'startSide', label: 'side', type: 'select', options: ['r', 'v', 'p'], labels: ['recto', 'verso', 'neither: each side has its own page number'] },
-      { n: 'sidesPerPage', label: 'Each PDF page shows', type: 'select', options: ['1', '2'], labels: ['one folio side', 'two folio sides'] },
+      { n: 'sidesPerPage', label: 'Each PDF page shows', type: 'select', options: ['1', '2', '2lr', '2rl'], labels: ['one folio side', 'two folio sides (upper & lower half)', 'two folio sides side by side (an opening: left, then right)', 'two folio sides side by side, read from the right (right, then left)'] },
       { n: 'missing', label: Model.byPage(fo) ? 'Pages missing from the manuscript' : 'Folios missing from the manuscript', type: 'text', placeholder: Model.byPage(fo) ? 'e.g. 7, 12-14' : 'e.g. 7, 12-14, 20v', help: 'These numbers are skipped when the PDF pages are numbered, so that the pages after a gap keep their true numbers.' },
-    ], { firstPage: fo.firstPage, startNo: fo.startNo, startSide: fo.startSide, sidesPerPage: String(fo.sidesPerPage), missing: fo.missing || '' });
+    ], { firstPage: fo.firstPage, startNo: fo.startNo, startSide: fo.startSide, sidesPerPage: fo.sidesPerPage === 2 && Model.splitOf(fo) !== 'tb' ? '2' + Model.splitOf(fo) : String(fo.sidesPerPage), missing: fo.missing || '' });
     numbering.el.addEventListener('change', async () => {
       const v = numbering.values();
-      const next = { firstPage: Math.max(1, +v.firstPage || 1), startNo: Math.max(0, +v.startNo || 0), startSide: v.startSide, sidesPerPage: +v.sidesPerPage, missing: v.missing };
+      const next = { firstPage: Math.max(1, +v.firstPage || 1), startNo: Math.max(0, +v.startNo || 0), startSide: v.startSide, sidesPerPage: v.sidesPerPage === '1' ? 1 : 2, halves: v.sidesPerPage.slice(1) || 'tb', missing: v.missing };
       const bad = Model.parseMissing(v.missing, v.startSide === 'p').bad;
       if (bad.length) { U.toast('Missing ' + (v.startSide === 'p' ? 'pages' : 'folios') + ': “' + bad[0] + '” is not understood. Write e.g. ' + (v.startSide === 'p' ? '7, 12-14' : '7, 12-14, 20v'), 'warn', 5000); return; }
       const hasData = Object.values(p.pages).some(Model.pageHasContent);

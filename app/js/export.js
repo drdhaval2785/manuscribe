@@ -149,7 +149,8 @@
         // every line of a block that has text, the blank ones at its end too: the file then says how many lines the
         // block has on this folio side, and an import gives it that many
         if (!arr.slice(0, n).some(TEI.hasContent)) continue;
-        if (s.boxes.length > 1) pageTokens.push({ t: 'cb', n: box });
+        // (a codex's columns as they are cited, a and b; another layout's blocks by name)
+        if (s.boxes.length > 1) pageTokens.push({ t: 'cb', n: Model.cbOf(type, box) });
         for (let i = 0; i < n; i++) {
           const has = TEI.hasContent(arr[i]);
           const brk = has && (prev.open || (meta[i] && meta[i].brk && !prev.rawSpaced));

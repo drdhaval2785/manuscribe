@@ -53,7 +53,7 @@ ME.FOLIO_CSS = String.raw`
 .line:hover { background: rgba(255, 255, 255, .16); }
 /* a pañcapāṭha's side columns run out to the edges of the leaf, beside the blocks above, below and between them: some
    room, about two akṣaras, at each side of their lines keeps the letters off the edge and off the blocks beside them */
-.layout-pancapatha .box-left .line, .layout-pancapatha .box-right .line { padding-inline: 1.5em; }
+.layout-pancapatha .box-left .line, .layout-pancapatha .box-right .line, .layout-glossed .box-left .line, .layout-glossed .box-right .line { padding-inline: 1.5em; }
 .line.current { background: rgba(255, 210, 90, .20); box-shadow: inset 0 -1.5px 0 rgba(178, 58, 38, .5); }
 .lnums {
   position: absolute; right: calc(100% + 4px); top: 0; bottom: 0; width: 22px; display: flex; flex-direction: column;
@@ -63,7 +63,7 @@ ME.FOLIO_CSS = String.raw`
 .box:hover .lnums span, .lnums span.cur { opacity: 1; }
 .box:hover .lnums span { pointer-events: auto; cursor: pointer; }
 .lnums span.cur { color: var(--accent); }
-.layout-interlinear .lnums span { align-items: flex-end; padding-bottom: 4px; }
+.layout-interlinear .lnums span, .layout-glossed .box-main .lnums span { align-items: flex-end; padding-bottom: 4px; }
 .row { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .row .line { flex: 0.6 1 0; }
 .row .line.gloss {

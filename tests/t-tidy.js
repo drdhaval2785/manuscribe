@@ -166,7 +166,7 @@ const { launch, sleep, checks, WORK, SAMPLE, crashed } = require('./h');
     await ME.Store.putProject(p); await ME.App.open(p.id); await new Promise((r) => setTimeout(r, 400));
     const pad = (box) => { const l = document.querySelector('#editor-pane .box-' + box + ' .line'), s = getComputedStyle(l); return { l: parseFloat(s.paddingLeft), r: parseFloat(s.paddingRight), fs: parseFloat(s.fontSize) }; };
     const html = (await ME.Export.html(p, {})).html;
-    return { left: pad('left'), right: pad('right'), main: pad('main'), html: /\.layout-pancapatha \.box-left \.line, \.layout-pancapatha \.box-right \.line \{ padding-inline: 1\.5em; \}/.test(html) };
+    return { left: pad('left'), right: pad('right'), main: pad('main'), html: /\.layout-pancapatha \.box-left \.line, \.layout-pancapatha \.box-right \.line[^{]*\{ padding-inline: 1\.5em; \}/.test(html) };
   });
   const room = (x) => x.l > 0 && Math.abs(x.l - 1.5 * x.fs) < 0.5 && Math.abs(x.r - x.l) < 0.5;
   T.check('in a pañcapāṭha the lines of the left and right columns have about two akṣaras of room at each side (the main text\'s none), and the HTML page the same', room(pan.left) && room(pan.right) && pan.main.l === 0 && pan.html, pan);

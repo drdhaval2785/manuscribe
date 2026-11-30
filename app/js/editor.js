@@ -143,7 +143,8 @@
       const linesEl = U.el('div', { class: 'lines' });
       const nums = U.el('div', { class: 'lnums', 'aria-hidden': 'true' });
       const n = g.lines[box];
-      if (g.type === 'interlinear') {
+      // a main text glossed between its lines (interlinear, glossed): each row a gloss above its line
+      if (g.gloss && box === 'main') {
         const glossArr = Model.boxLines(project, entry.label, 'gloss');
         const mainArr = Model.boxLines(project, entry.label, 'main');
         for (let i = 0; i < n; i++) {
@@ -153,7 +154,7 @@
         const arr = Model.boxLines(project, entry.label, box);
         for (let i = 0; i < n; i++) linesEl.appendChild(makeLine(box, i, arr[i]));
       }
-      for (let i = 0; i < n; i++) nums.appendChild(U.el('span', { dataset: { i: String(i) } }, Model.lineNumber(project, entry.label, g.type === 'interlinear' ? 'main' : box, i)));
+      for (let i = 0; i < n; i++) nums.appendChild(U.el('span', { dataset: { i: String(i) } }, Model.lineNumber(project, entry.label, box, i)));
       boxEl.append(nums, linesEl, makeBoxTag(box, n, g.type));
       el.appendChild(boxEl);
     }
@@ -171,7 +172,7 @@
   }
 
   function makeBoxTag(box, n, type) {
-    const label = type === 'interlinear' ? 'Lines (with interlinear commentary above)' : Model.BOX_LABEL[box];
+    const label = type === 'interlinear' ? 'Lines (with interlinear commentary above)' : Model.LAYOUTS[type].gloss && box === 'main' ? 'Main text (with its gloss above each line)' : Model.boxLabel(type, box);
     return U.el('div', { class: 'box-tag', contenteditable: 'false' },
       U.el('span', { class: 'box-tag-name' }, label),
       U.el('button', { class: 'mini', title: 'One line fewer on this folio', onmousedown: (e) => e.preventDefault(), onclick: () => hook('onLinesChange', box, n - 1) }, '−'),
@@ -183,7 +184,7 @@
   // pañcapāṭha: its left and right blocks run to the edges of the leaf and nothing is written beyond them.
   const EXTRA_MARGIN = 0.12; // of the leaf width, on each side
   function widen(g) {
-    const em = g.type === 'pancapatha' ? 0 : EXTRA_MARGIN;
+    const em = g.sides ? 0 : EXTRA_MARGIN;
     const k = 1 + 2 * em;
     const boxes = {};
     for (const [b, r] of Object.entries(g.boxes)) boxes[b] = [(r[0] + em) / k, r[1], r[2] / k, r[3]];
@@ -197,7 +198,7 @@
   function ruleXs(g) {
     const bs = Object.values(g.boxes);
     const minX = Math.min(...bs.map((r) => r[0])), maxX = Math.max(...bs.map((r) => r[0] + r[2]));
-    if (g.type === 'pancapatha' && g.boxes.left && g.boxes.main && g.boxes.right) {
+    if (g.sides && g.boxes.left && g.boxes.main && g.boxes.right) {
       const xs = [(g.boxes.left[0] + g.boxes.left[2] + g.boxes.main[0]) / 2, (g.boxes.main[0] + g.boxes.main[2] + g.boxes.right[0]) / 2];
       return { left: minX, right: maxX, xs };
     }
@@ -634,8 +635,11 @@
     const g = Editor.geom;
     if (g.type === 'interlinear') { Editor.focusLine(box === 'gloss' ? 'main' : 'gloss', i, 'end'); return; }
     const def = Model.LAYOUTS[g.type];
+    // a glossed main text: Tab goes from a line to its gloss and back, and on to the margins from the gloss
+    if (def.gloss && box === 'main' && dir > 0) { Editor.focusLine('gloss', i, 'end'); return; }
+    if (def.gloss && box === 'gloss') { if (dir < 0) { Editor.focusLine('main', i, 'end'); return; } }
     const order = def.tabOrder || def.boxes;
-    const k = (order.indexOf(box) + dir + order.length) % order.length;
+    const k = (order.indexOf(box === 'gloss' ? 'main' : box) + dir + order.length) % order.length;
     Editor.focusContinue(order[k]);
   };
 
@@ -643,12 +647,12 @@
   Editor.blockMove = function (line, dir) {
     const { box, i } = posOf(line);
     const g = Editor.geom;
-    if (g.type === 'interlinear') {
+    if (g.gloss && (box === 'main' || box === 'gloss') && ((dir === 'up' && box === 'main') || (dir === 'down' && box === 'gloss') || g.type === 'interlinear')) {
       if (dir === 'up' && box === 'main') Editor.focusLine('gloss', i, 'end');
       else if (dir === 'down' && box === 'gloss') Editor.focusLine('main', i, 'end');
       return;
     }
-    const cur = g.boxes[box];
+    const cur = g.boxes[box === 'gloss' ? 'main' : box];
     const cx = cur[0] + cur[2] / 2, cy = cur[1] + cur[3] / 2;
     let best = null, bestScore = Infinity;
     for (const [b, r] of Object.entries(g.boxes)) {

@@ -15,7 +15,7 @@ ME.folioLayoutSource = function (ME) {
       const box = boxEl.dataset.box;
       const h = boxEl.getBoundingClientRect().height || (parseFloat(boxEl.style.height) / 100) * (w / g.aspect);
       const n = g.lines[box];
-      if (g.type === 'interlinear') {
+      if ((g.gloss || g.type === 'interlinear') && box === 'main') {
         const row = h / n;
         boxEl.style.setProperty('--lh-gloss', row * 0.4 + 'px');
         boxEl.style.setProperty('--fs-gloss', row * 0.4 * 0.62 * scale + 'px');

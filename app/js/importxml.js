@@ -302,7 +302,8 @@
           if (cur.hasText) pendingPage = label; else { endBlank(); page = label; }
           started = false;
         } else if (name === 'cb') {
-          if (cur.hasText) pendingBox = a.n || ''; else { endBlank(); box = a.n || null; }
+          // (a codex's columns come as a and b: the first column is the main block)
+          if (cur.hasText) pendingBox = a.n ? ME.Model.boxOfCb(a.n) : ''; else { endBlank(); box = a.n ? ME.Model.boxOfCb(a.n) : null; }
           started = false;
         } else if (name === 'lb') {
           const brk = a.break === 'no';
@@ -414,7 +415,9 @@
   // The layout a folio side needs for what the file has on it; null if any layout will do.
   function layoutNeeded(lines) {
     const boxes = new Set(lines.map((l) => l.box));
-    if (lines.some((l) => l.stream === 'gloss')) return 'interlinear';
+    const margins = ['top', 'left', 'right', 'bottom'].some((b) => boxes.has(b));
+    if (lines.some((l) => l.stream === 'gloss')) return margins ? 'glossed' : 'interlinear';
+    if (boxes.has('col2')) return 'columns';
     if (boxes.has('left') || boxes.has('right')) return 'pancapatha';
     if (lines.some((l) => l.stream === 'commentary') || boxes.has('top') || boxes.has('bottom')) return 'tripatha';
     return null;

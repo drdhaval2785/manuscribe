@@ -15,24 +15,45 @@
     pancapatha: {
       label: 'Commentary on four sides (pañcapāṭha)', desc: 'Main text in the centre; commentary runs top → right → left → bottom.',
       boxes: ['top', 'left', 'main', 'right', 'bottom'], streams: [{ key: 'main', boxes: ['main'] }, { key: 'commentary', boxes: ['top', 'right', 'left', 'bottom'] }],
-      tabOrder: ['main', 'top', 'right', 'left', 'bottom'],
+      tabOrder: ['main', 'top', 'right', 'left', 'bottom'], sides: true,
     },
     interlinear: {
       label: 'Commentary between the lines (interlinear)', desc: 'Main text in lines; the commentary is written above each line.',
-      boxes: ['main', 'gloss'], streams: [{ key: 'main', boxes: ['main'] }, { key: 'gloss', boxes: ['gloss'] }],
+      boxes: ['main', 'gloss'], streams: [{ key: 'main', boxes: ['main'] }, { key: 'gloss', boxes: ['gloss'] }], gloss: true,
+    },
+    /* Layouts of the codex (30 November 2026, from the Latin pages of HTR-United: a third in two columns, a sixth with a
+       gloss between the lines and in the margins). The first column is the main block, so that whatever goes by the
+       main block (recognition's rows, the phone's scan, a new line) goes by the first column; cb names the column
+       breaks of the TEI as a folio's columns are cited (12ra, 12rb). */
+    columns: {
+      label: 'Two columns', desc: 'Text written in two columns on the page: the left one, then the right.',
+      boxes: ['main', 'col2'], streams: [{ key: 'main', boxes: ['main', 'col2'] }],
+      labels: { main: 'First column', col2: 'Second column' }, cb: { main: 'a', col2: 'b' },
+    },
+    glossed: {
+      label: 'Glossed (between the lines and in the margins)', desc: 'Main text in the centre, glossed above its lines; a gloss in the margins runs top → left → right → bottom.',
+      boxes: ['top', 'left', 'main', 'gloss', 'right', 'bottom'],
+      streams: [{ key: 'main', boxes: ['main'] }, { key: 'gloss', boxes: ['gloss'] }, { key: 'commentary', boxes: ['top', 'left', 'right', 'bottom'] }],
+      tabOrder: ['main', 'top', 'left', 'right', 'bottom'], gloss: true, sides: true,
+      labels: { top: 'Top gloss', left: 'Left gloss', right: 'Right gloss', bottom: 'Bottom gloss' },
     },
   };
 
-  const BOX_LABEL = { main: 'Main text', top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right', gloss: 'Interlinear' };
-  const BOX_COLOR = { leaf: '#e7b416', main: '#d9480f', top: '#2b8a3e', bottom: '#1971c2', left: '#9c36b5', right: '#0c8599', gloss: '#c2255c' };
+  const BOX_LABEL = { main: 'Main text', top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right', gloss: 'Interlinear', col2: 'Second column' };
+  const BOX_COLOR = { leaf: '#e7b416', main: '#d9480f', top: '#2b8a3e', bottom: '#1971c2', left: '#9c36b5', right: '#0c8599', gloss: '#c2255c', col2: '#5f3dc4' };
   const STREAMS = {
     main: { label: 'Main text (mūla)', divType: 'base-text' },
     commentary: { label: 'Commentary', divType: 'commentary' },
     gloss: { label: 'Interlinear commentary', divType: 'interlinear-commentary' },
   };
-  const DEFAULT_LINES = { main: 8, top: 5, bottom: 5, left: 20, right: 20 };
+  const DEFAULT_LINES = { main: 8, top: 5, bottom: 5, left: 20, right: 20, col2: 8 };
 
   const Model = { LAYOUTS, BOX_LABEL, BOX_COLOR, STREAMS, DEFAULT_LINES };
+  // a block's name in a layout: its own (the first column of two), else the block's
+  Model.boxLabel = (type, box) => ((LAYOUTS[type] && LAYOUTS[type].labels) || {})[box] || BOX_LABEL[box] || box;
+  // the column break's n of a block (a and b for a codex's columns), and the block of an n read back
+  Model.cbOf = (type, box) => ((LAYOUTS[type] && LAYOUTS[type].cb) || {})[box] || box;
+  Model.boxOfCb = (n) => ({ a: 'main', b: 'col2' }[n] || n);
 
   Model.newProject = function (opts) {
     const now = Date.now();
@@ -191,7 +212,7 @@
         const ov = f.overrides[key];
         const auto = p < f.firstPage ? 'p' + p + (sides === 2 ? (h ? 'b' : 'a') : '') : nextLabel();
         const custom = ov !== undefined && ov !== '';
-        out.push({ key, pdfPage: p, half: sides === 2 ? h : null, label: custom ? ov : auto, custom });
+        out.push({ key, pdfPage: p, half: sides === 2 ? h : null, split: sides === 2 ? Model.splitOf(f) : null, label: custom ? ov : auto, custom });
       }
     }
     // pages that have data but no longer map to any PDF page (e.g. after changing the mapping) stay reachable
@@ -360,8 +381,19 @@
     }
   };
 
+  /* Where a folio side lies on a PDF page that shows two: the upper and the lower half (pothis photographed two to a
+     page), or the left and the right half of an opening (a codex, the first side on the left), or the right and the
+     left (a book read from the right, as East Asian books: the first side on the right). folios.halves 'tb' | 'lr' |
+     'rl'. */
+  Model.SPLITS = ['tb', 'lr', 'rl'];
+  Model.splitOf = (folios) => (Model.SPLITS.includes(folios && folios.halves) ? folios.halves : 'tb');
+  Model.halfName = (entry) => (entry.split === 'lr' ? ['left', 'right'] : entry.split === 'rl' ? ['right', 'left'] : ['upper', 'lower'])[entry.half ? 1 : 0];
   Model.defaultLeaf = function (entry) {
-    if (entry && entry.half !== null && entry.half !== undefined) return [0, entry.half * 0.5, 1, 0.5];
+    if (entry && entry.half !== null && entry.half !== undefined) {
+      if (entry.split === 'lr') return [entry.half * 0.5, 0, 0.5, 1];
+      if (entry.split === 'rl') return [(1 - entry.half) * 0.5, 0, 0.5, 1];
+      return [0, entry.half * 0.5, 1, 0.5];
+    }
     return [0, 0, 1, 1];
   };
 
@@ -377,7 +409,11 @@
       const ht = c * lines.top * unit, hm = lines.main * unit, hb = c * lines.bottom * unit;
       return { top: [X, Y, W, ht], main: [X, Y + ht + gap, W, hm], bottom: [X, Y + ht + gap + hm + gap, W, hb] };
     }
-    if (type === 'pancapatha') {
+    if (type === 'columns') {
+      const gap = 0.05, cw = (W - gap) / 2;
+      return { main: [X, Y, cw, H], col2: [X + cw + gap, Y, cw, H] };
+    }
+    if (type === 'pancapatha' || type === 'glossed') {
       // the central column, between the two inner rules, holds the top block, the main text and the bottom block;
       // the left and right columns run the full height beside it, out to the edges of the leaf: a pañcapāṭha
       // has no margin beyond its side blocks (nothing is written there)
@@ -418,7 +454,7 @@
         boxes[b] = defaults[b];
       }
     }
-    return { type, lines, leaf, aspect, boxes, calibrated, regions: reg };
+    return { type, lines, leaf, aspect, boxes, calibrated, regions: reg, gloss: !!LAYOUTS[type].gloss, sides: !!LAYOUTS[type].sides };
   };
 
   // Page-normalised rectangle of line `i` of `box`, for the reading guide on the PDF.
@@ -465,7 +501,7 @@
       out.vertical = true;
       return out;
     }
-    if (type === 'interlinear') {
+    if (LAYOUTS[type] && LAYOUTS[type].gloss && (box === 'main' || box === 'gloss')) {
       const row = r[3] / n;
       return box === 'gloss' ? [r[0], r[1] + i * row, r[2], row * 0.42] : [r[0], r[1] + i * row + row * 0.38, r[2], row * 0.62];
     }

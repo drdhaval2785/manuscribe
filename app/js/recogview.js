@@ -40,6 +40,27 @@
   // the layouts whose blocks the segmenter finds, by Manuscribe's own names (Model.LAYOUTS: 'pancapatha'; the
   // reference's name for it, 'panchapatha', is RecogPage.layoutOf's, and is what a contributed side says)
   const READ_LAYOUTS = ['linear', 'tripatha', 'pancapatha'];
+  // the layouts whose blocks and line counts come from the rows found (a codex's two columns as well: its rows divided
+  // between them, columnsOf); the segmenter learns only from READ_LAYOUTS' sides
+  const PLACE_LAYOUTS = READ_LAYOUTS.concat(['columns']);
+
+  /* A side in two columns read as one block (its rows in reading order, the left column's first): the rows divided at
+     the widest gap between their middles across the page, which is the gutter where both columns have rows; the rows
+     of one column only stay in the first. -> res with boxes {main, col2} */
+  RV.columnsOf = function (res) {
+    const rows = (res.boxes && res.boxes.main) || [];
+    if (rows.length < 2 || (res.boxes.col2 && res.boxes.col2.length)) return res;
+    const mid = (r) => { const xs = r.baseline.map((q) => q[0]); return (Math.min(...xs) + Math.max(...xs)) / 2; };
+    const xs = rows.map(mid).sort((a, b) => a - b);
+    let at = -1, widest = 0;
+    for (let k = 1; k < xs.length; k++) if (xs[k] - xs[k - 1] > widest) { widest = xs[k] - xs[k - 1]; at = k; }
+    // a gutter lies between columns: the middles of two columns' rows are at least half a row's length apart (those of
+    // one column's rows a few px)
+    const lens = rows.map((r) => { const x = r.baseline.map((q) => q[0]); return Math.max(...x) - Math.min(...x); }).sort((a, b) => a - b);
+    if (at < 0 || widest < 0.5 * lens[lens.length >> 1]) return res;
+    const cut = (xs[at - 1] + xs[at]) / 2;
+    return Object.assign({}, res, { boxes: Object.assign({}, res.boxes, { main: rows.filter((r) => mid(r) < cut), col2: rows.filter((r) => mid(r) >= cut) }) });
+  };
   // a model's run: Manuscribe's own name it by the folder it was trained in; an adapted one by its source's name
   const runOf = (man, k) => {
     const mod = man.models[k], s = mod && mod.source;
@@ -277,6 +298,7 @@
     const boxes = Model.LAYOUTS[Model.pageLayout(p, e.label)].boxes;
     const regions = [], names = [];
     let lost = 0;
+    if (Model.pageLayout(p, e.label) === 'columns') res = RV.columnsOf(res);
     for (const [box, rows] of Object.entries(res.boxes)) {
       if (!rows.length) continue;
       if (!boxes.includes(box)) { lost += rows.length; continue; }
@@ -292,7 +314,7 @@
     // gave does not vouch for the side when it is offered to train the segmenter (sideForSegmenter)
     let counts = 0;
     const type = Model.pageLayout(p, e.label);
-    if (READ_LAYOUTS.includes(type)) {
+    if (PLACE_LAYOUTS.includes(type)) {
       for (const box of boxes) {
         if (!(res.boxes[box] || []).length) continue;
         const arr = pg.boxes[box] || (pg.boxes[box] = []);
@@ -319,7 +341,7 @@
     const reg = Model.regions(p, e);
     const drawn = reg && reg.boxes && Object.keys(reg.boxes).length && reg.from !== 'recognition';
     let blocks = false;
-    if (!drawn && READ_LAYOUTS.includes(type) && render.vw && render.vh && !render.rotation) {
+    if (!drawn && PLACE_LAYOUTS.includes(type) && render.vw && render.vh && !render.rotation) {
       const [rx, ry] = render.rect, found = {};
       for (const box of boxes) {
         const pts = (res.boxes[box] || []).flatMap((row) => row.outline || []);
@@ -557,8 +579,8 @@
     const chosen = p.layout.type;
     if (!SURVEYED.includes(chosen)) { if (opts.force) U.toast('Only a linear, tripāṭha or pañcapāṭha layout can be told from the sides', 'warn'); return; }
     // a pack whose segmenter finds lines as boxes (an outside detector) finds no blocks to tell the layout by
-    const m = await packOf(p), sk = m && m.manifest.models.segmenter.kind;
-    if (sk && sk !== 'manuscribe') { if (opts.force) U.toast('The recognition pack for this manuscript finds its lines one by one, not in blocks: its layout cannot be told from the sides', 'warn', 6000); return; }
+    const m = await packOf(p), sk = m && m.manifest.models.segmenter.kind, so = m && m.manifest.models.segmenter.order;
+    if ((sk && sk !== 'manuscribe') || (so && so !== 'rows')) { if (opts.force) U.toast('The recognition pack for this manuscript finds its lines one by one, not in blocks: its layout cannot be told from the sides', 'warn', 6000); return; }
     const v = await RV.surveyLayout(p);
     if (!v) return;
     p.layoutSurvey = { at: v.at, pack: v.pack, looked: v.looked, sides: v.sides, text: v.text, tri: v.tri, pan: v.pan, layout: v.layout, chosen };
