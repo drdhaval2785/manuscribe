@@ -133,7 +133,10 @@
   /* The script of a language tag: sa-Latn is Latin, sa (by itself) Devanagari, ar Arabic. -> ISO 15924 code, or null.
      A script written in the tag wins; then these, where browsers' data differ or do not know (Safari's says Ancient
      Greek is Cypriot and Pali Sinhala; Urdu's Aran is Arabic in its Nastaliq style); then the browser's likely one. */
-  const LIKELY = { sa: 'Deva', pra: 'Deva', pi: 'Latn', grc: 'Grek', ur: 'Arab', ks: 'Arab' };
+  // where CLDR's likely script is not the one a language's manuscripts are written in (Classical Armenian and Old
+  // Georgian in Latin, the Prakrits of the Jains in Brāhmī), or it has none (Sumerian, Old Japanese, Turoyo)
+  const LIKELY = { sa: 'Deva', pra: 'Deva', pka: 'Deva', pmh: 'Deva', psu: 'Deva', pi: 'Latn', grc: 'Grek', ur: 'Arab', ks: 'Arab',
+    xcl: 'Armn', oge: 'Geor', sux: 'Xsux', ojp: 'Jpan', tru: 'Syrc' };
   FL.scriptOfTag = (tag) => {
     if (!tag) return null;
     try {

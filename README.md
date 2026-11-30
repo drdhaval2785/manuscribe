@@ -1255,7 +1255,10 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   script, from every language of ISO 639 and script of ISO 15924, Sanskrit in Devanagari first and chosen, and lists
   the site's packs for them. The segmenter and the recogniser go by the script, the language model and the word
   spacer by the language: where no pack is made for the language, those of its script are offered, with the advice to
-  leave out their language model and word spacer; where no pack reads the script, Settings says so. A pack for
+  leave out their language model and word spacer; where no pack reads the script, Settings says so. A language is
+  offered first the script its manuscripts are written in where that is not the one used for it today (Classical
+  Armenian in Armenian and Old Georgian in Georgian, not Latin; the Prakrits of the Jains in Devanagari); any other
+  script can be chosen from the list of all. A pack for
   another script whose models read as those of a pack already made (Greek, as the Latin pack reads) needs no change to
   Manuscribe, only its publishing on a site of the same form; each pack names its language and script in the site's
   index, and the version of the pipeline it needs, so that a Manuscribe too old for it says so.
@@ -1294,8 +1297,8 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   Kiessling (ALMAnaCH, Inria Paris; Apache-2.0), reads 44 languages in 10 scripts, handwritten and printed. Converted
   from kraken to ONNX, it is kept once on Manuscribe's site for eight packs: Arabic script (`ar-Arab`, also offered for
   Persian, Ottoman Turkish and Urdu), Hebrew (`he-Hebr`, and Yiddish), Syriac (`syr-Syrc`), Church Slavonic and the
-  other languages in Cyrillic (`cu-Cyrl`), Georgian (`ka-Geor`), Classical Armenian (`xcl-Armn`), Geʽez (`gez-Ethi`)
-  and Malayalam (`ml-Mlym`). A browser keeping several of them fetched its 13 MB once, and their segmenter is the
+  other languages in Cyrillic (`cu-Cyrl`), Georgian (`ka-Geor`), Classical Armenian (`xcl-Armn`), Geʽez (`gez-Ethi`,
+  now an older choice: see Geʽez below) and Malayalam (`ml-Mlym`). A browser keeping several of them fetched its 13 MB once, and their segmenter is the
   Latin pack's. It reads each line in colour, as kraken gives it, and writes what it sees from left to right as the line
   lies; Manuscribe puts the line into the order it is read in by the Unicode bidirectional algorithm, as kraken does,
   so that Arabic, Hebrew and Syriac come out right to left with their numbers left to right. A page's lines are found
@@ -1307,6 +1310,29 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   read about 33 % wrong where their true lines read 18 % (much of the difference is text the dataset leaves
   untranscribed); on a 15th-century Hebrew Mishneh Torah, also learned from, 6.7 % against 3.6 %. Its larger sister
   (medium, 64 MB) reads a third fewer letters wrong but five times more slowly, about a minute a page without WebGPU.
+- **Geʽez.** The Geʽez pack (`gez-Ethi`) now reads with a fine-tune of PP-OCRv6 (medium) on about 18,000 lines of some
+  49 Geʽez manuscripts of the British Library, Princeton, vHMML, the BnF, the Vatican and others (Teodor Bors, Apache-2.0,
+  an early version its maker means to improve): 0.33 % of letters wrong on pages of those manuscripts, but about 55 %
+  on 18th-century hands of HHD-Ethiopic, which it never learned. The PP-OCRv6 small pack it replaces, which learned
+  Geʽez only from printed lines it made itself, read those same lines 92 % wrong; Settings still lists it among the older
+  models. It is 64 MB, and slower: about a minute a page without WebGPU.
+- **Samaritan.** The Samaritan pack (`he-Samr`, Hebrew in Samaritan script; offered too for Samaritan Aramaic) reads
+  with a kraken recogniser trained on 13 Samaritan Pentateuch manuscripts written in one column (MIT, 99.1 % of letters
+  right on its makers' validation lines). It writes Hebrew square letters; Manuscribe writes each as the Samaritan
+  letter it stands for (a Hebrew final form as the one Samaritan letter), right to left. On 200 test lines of
+  samaritan_v1 (MIT) 4.6 % of letters are read wrong.
+- **Glagolitic.** The Glagolitic pack (`cu-Glag`) reads with Achim Rabus's recogniser for Croatian Glagolitic manuscripts
+  of the 14th and 15th centuries (University of Freiburg, Apache-2.0; 5.3 % of letters wrong on its validation lines),
+  converted to ONNX. It writes a Latin transliteration, not Glagolitic letters, and resolves the commonest
+  abbreviations, the letters it supplies in round brackets (`b(ož)e`); a page in two columns is read column by column.
+  The Linz Glagolitic Folio, a missal it never saw, it reads with 93–95 % confidence, the verses recognisable.
+- **Khmer and Burmese.** The Khmer pack (`km-Khmr`) reads with ThaOCR's line recogniser (Apache-2.0), which Manuscribe
+  fetches from ThaOCR's own repository at a fixed version: modern Khmer print (0.23 % of letters wrong) and handwriting
+  (22.8 % on 100 lines of khmer-handwriting, MIT); Khmer palm-leaf manuscripts it never learned. The Burmese pack
+  (`my-Mymr`, offered too for Pali in Burmese script) reads with pndaza's kraken recogniser (CC BY 4.0), learned from
+  printed Burmese and Pali (nissaya) lines rendered from fonts: 0.77 % of letters wrong on printed pages, but about 42 %
+  on 100 lines of the Burma Library's scans of modern documents (public domain), where lines set in bold or mixing in
+  English it often leaves nearly empty; manuscripts it never learned.
 - **Japanese, in columns.** The Japanese pack (`ja-Jpan`) is NDL古典籍OCR-Lite 1.4.3 of the National Diet Library of
   Japan (CC BY 4.0), made for classical Japanese books and Chinese books printed or copied in Japan (和古書, 漢籍): its
   line detector finds each column or row of a page as a box, they are read in NDL's own reading order (right to left,

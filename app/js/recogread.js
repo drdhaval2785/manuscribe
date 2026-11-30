@@ -19,7 +19,8 @@
                                         recogniser's height (PIL's bilinear), ink high (1 - grey / 255 in float32); an
                                         adapted model's recipe (its manifest's `prepare`: msocr/adapt.py) gives its own
                                         height and stride, `pad` px of white (0) on each side, and `binarise` t
-                                        (the grey line black under t, white above, first); or, with `channels`
+                                        (the grey line black under t, white above, first), and `scale` pm1: ink low,
+                                        2 (v / 255 - 0.5), white padding 1 (Rabus's CRNN); or, with `channels`
                                         (BGR, RGB), the line in colour resized to `width` x `height` whatever its
                                         proportions (the filter `resize`), each value v / 255, or 2 (v / 255 - 0.5)
                                         where `scale` is pm1, three planes (NDL's PARSeq: msocr reference's
@@ -27,7 +28,8 @@
                                         B each scaled to the height, padded and ink high as the grey line is
    image(crop, recipe)                  a colour recipe's line resized: [R, G, B] planes of width x height
    toTC(y, how)                         a recogniser's output as {data, T, C}: Manuscribe's own give (1, T, C);
-                                        kraken's (1, C, 1, T) (`how.layout` NC1T: the manifest's `decode`)
+                                        kraken's (1, C, 1, T) (`how.layout` NC1T: the manifest's `decode`); a CRNN
+                                        whose time comes first (T, 1, C) (TNC: ThaOCR's)
    decode(logits, T, C, chars, how)     greedy CTC: the best class of every column, repeats and blanks (class 0, or
                                         `how.blank`) dropped -> {text, conf}: conf the mean probability of the classes
                                         kept, in %; letters that come decomposed (`how.normal` NFD) are composed (NFC),
@@ -167,6 +169,12 @@
     const small = R.resize(g, crop.width, crop.height, rw, rh);
     const pad = r.pad || 0, W = rw + 2 * pad;
     const data = new Float32Array(W * rh);          // the padding white: 0 once the ink is high
+    if (r.scale === 'pm1') {
+      // ink low, as Rabus's CRNN takes a line: 2 (v / 255 - 0.5), from -1 for black to 1 for white (its padding)
+      data.fill(1);
+      for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) data[y * W + pad + x] = Math.fround(2.0 * (small[y * rw + x] / 255.0 - 0.5));
+      return { data, width: W, height: rh, channels: 1 };
+    }
     for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) data[y * W + pad + x] = Math.fround(1 - Math.fround(small[y * rw + x] / 255));
     return { data, width: W, height: rh, channels: 1 };
   }
@@ -175,6 +183,8 @@
   function toTC(y, how) {
     if (y.T !== undefined) return y;
     const d = y.dims;
+    // (a CRNN whose time comes first, (T, 1, C): ThaOCR's; batch 1, so its values lie as (T, C) already)
+    if (how && how.layout === 'TNC') return { data: y.data, T: d[0], C: d[2] };
     if (!how || how.layout !== 'NC1T') return { data: y.data, T: d[1], C: d[2] };
     const C = d[1], T = d[3], out = new Float32Array(T * C);
     for (let c = 0; c < C; c++) for (let t = 0; t < T; t++) out[t * C + c] = y.data[c * T + t];

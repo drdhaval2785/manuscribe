@@ -156,8 +156,20 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       wl.value = 'ta'; wl.dispatchEvent(new Event('change'));
       for (let k = 0; k < 50 && !host.querySelector('[data-recog="no-pack"]'); k++) await new Promise((r) => setTimeout(r, 100));
       out.want.tamil = { script: ws.value, none: !!host.querySelector('[data-recog="no-pack"]'), saved: ME.RecogPack.prefs().want };
+      // a language whose manuscripts are in its own script though CLDR gives it Latin (Classical Armenian): that script
+      // chosen, its pack listed; a language with no pack of its own (Persian): its script's pack, said to be made for
+      // another language (where the site has them)
+      const shown = async (lang, expect) => {
+        wl.value = lang; wl.dispatchEvent(new Event('change'));
+        const card = () => host.querySelector('[data-recog="pack"]');
+        for (let k = 0; k < 80 && !(card() && card().dataset.pack.includes(expect)); k++) await new Promise((r) => setTimeout(r, 100));
+        return { script: ws.value, pack: card() ? card().dataset.pack : null, other: !!host.querySelector('[data-recog="other-language"]') };
+      };
+      out.want.armenian = await shown('xcl', 'armn');
+      out.want.persian = await shown('fa', 'arab');
       wl.value = 'sa'; wl.dispatchEvent(new Event('change'));
-      for (let k = 0; k < 50 && !host.querySelector('[data-recog="pack"]'); k++) await new Promise((r) => setTimeout(r, 100));
+      // (the card of the language before may still be shown: wait for one of Manuscribe's own Sanskrit packs)
+      for (let k = 0; k < 80 && !(host.querySelector('[data-recog="pack"]') && !/^adapted-/.test(host.querySelector('[data-recog="pack"]').dataset.pack)); k++) await new Promise((r) => setTimeout(r, 100));
       out.want.back = { script: ws.value, pack: (host.querySelector('[data-recog="pack"]') || {}).dataset.pack, saved: ME.RecogPack.prefs().want };
       host.remove();
       // the packs for a language and script: those made for it, else those of its script; the site's packs that name
@@ -168,6 +180,9 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       return out;
     }, url, index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length - 1);
     T.check('Settings asks the language and script of the manuscripts, from every language and script of ISO, Sanskrit in Devanagari first and chosen; each pack says what it reads', panel.want.lang === 'sa' && panel.want.script === 'Deva' && panel.want.first === 'sa,Deva' && panel.want.langs > 600 && panel.want.scripts > 150 && /reads Sanskrit in Devanagari/.test(panel.want.head), panel.want);
+    const has = (tag) => (index.packs || []).some((p) => p.script === tag);
+    if (has('xcl-Armn') && has('ar-Arab')) T.check('Classical Armenian chosen: its own script (not CLDR\'s Latin) and its pack; Persian: the Arabic script\'s pack, said to be made for another language',
+      panel.want.armenian.script === 'Armn' && /armn/.test(panel.want.armenian.pack || '') && !panel.want.armenian.other && panel.want.persian.script === 'Arab' && /arab/.test(panel.want.persian.pack || '') && panel.want.persian.other, panel.want);
     T.check('a language whose script no pack reads (Tamil) says so, and is remembered; Sanskrit again brings the pack back', panel.want.tamil.script === 'Taml' && panel.want.tamil.none && panel.want.tamil.saved === 'ta-Taml' && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
     T.check('the packs for a language and script: those made for it, the newest first, else those of its script (Marathi: the Sanskrit and Hindi packs of Devanagari, newest first); none for Arabic', panel.packsFor === 'd:a:true d:ba:false c::true ::false', panel.packsFor);
     T.check('Settings shows the newest pack first, with its five parts, the runtime, segmenter and recogniser required, all installed (' + panel.total + ')',

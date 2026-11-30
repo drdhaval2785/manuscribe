@@ -36,6 +36,8 @@ const maxDiff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d = Ma
   const ort = require('onnxruntime-web');
   ort.env.wasm.numThreads = 1;
   for (const dir of dirs) {
+    // (a line as each pack's fixtures are begun: some take minutes before their first check is decided)
+    console.log('  … ' + path.basename(dir) + ': reading its fixtures');
     if (fs.existsSync(path.join(dir, 'pages.json'))) { await pages(dir, ort); continue; }
     const meta = JSON.parse(fs.readFileSync(path.join(dir, 'lines.json'), 'utf8'));
     const packDir = path.join(SITE, 'packs', meta.pack);
@@ -43,8 +45,10 @@ const maxDiff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d = Ma
     const man = JSON.parse(fs.readFileSync(path.join(packDir, 'manifest.json'), 'utf8'));
     const rec = man.models.recogniser, P = JSON.parse(fs.readFileSync(path.join(packDir, 'pipeline.json'), 'utf8'));
     const chars = JSON.parse(fs.readFileSync(path.join(packDir, rec.chars), 'utf8'));
-    const s = await ort.InferenceSession.create(fs.readFileSync(path.join(packDir, rec.file)), { executionProviders: ['wasm'] });
-    let worstX = 0, worstY = 0, sameText = 0, worstConf = 0, sameShape = 0;
+    // (the recogniser in the pack's folder, or the site's shared copy, or, fetched from its makers, msocr's data/outside)
+    const recFile = [rec.fetch && !/:\/\//.test(rec.fetch) ? path.join(packDir, rec.fetch) : null, path.join(packDir, rec.file), path.join(OUTSIDE, meta.pack, rec.file)].find((f) => f && fs.existsSync(f));
+    const s = await ort.InferenceSession.create(fs.readFileSync(recFile), { executionProviders: ['wasm'] });
+    let worstX = 0, worstY = 0, sameText = 0, worstConf = 0, sameShape = 0, scaleY = 1;
     const off = [];
     let cer = 0, n = 0;
     const lev = (a, b) => { let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c.push(Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1]))); p = c; } return p[b.length]; };
@@ -53,9 +57,9 @@ const maxDiff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d = Ma
       const xi = RD.input(img, P, rec.prepare);
       const want = readF32(path.join(dir, l.k + '.x.f32'));
       if (xi.height === l.shape[2] && xi.width === l.shape[3]) { sameShape++; worstX = Math.max(worstX, maxDiff(xi.data, want)); }
-      const y = (await s.run({ x: new ort.Tensor('float32', xi.data, [1, 1, xi.height, xi.width]) })).y;
+      const y = (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', xi.data, [1, xi.channels || 1, xi.height, xi.width]) }))[s.outputNames[0]];
       const ref = readF32(path.join(dir, l.k + '.y.f32'));
-      if (y.data.length === ref.length) worstY = Math.max(worstY, maxDiff(y.data, ref));
+      if (y.data.length === ref.length) { worstY = Math.max(worstY, maxDiff(y.data, ref)); for (const v of ref) scaleY = Math.max(scaleY, Math.abs(v)); }
       const tc = RD.toTC({ data: y.data, dims: y.dims }, rec.decode);
       const r = RD.decode(tc.data, tc.T, tc.C, chars, rec.decode);
       if (r.text === l.text) sameText++; else off.push(l.k + ': ' + JSON.stringify(r.text.slice(0, 40)) + ' / ' + JSON.stringify(l.text.slice(0, 40)));
@@ -65,9 +69,14 @@ const maxDiff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d = Ma
     }
     const N = meta.lines.length;
     T.check(meta.pack + ': each line made ready by the recipe (height ' + rec.prepare.height + ', ' + rec.prepare.pad + ' px of white each side) as the reference makes it (' + sameShape + ' of ' + N + ' the same size; largest difference ' + worstX.toExponential(1) + ')', sameShape === N && worstX <= 1e-6, { sameShape, worstX });
-    T.check(meta.pack + ': the network gives what ONNX Runtime gave the reference (largest difference ' + worstY.toExponential(1) + ')', worstY <= 2e-3, worstY);
+    // (within 2e-3 of an output's largest value: kraken's are probabilities, at most 1; PP-OCRv6's raw logits run to tens)
+    T.check(meta.pack + ': the network gives what ONNX Runtime gave the reference (largest difference ' + worstY.toExponential(1) + (scaleY > 1 ? ' of values up to ' + scaleY.toFixed(0) : '') + ')', worstY <= 2e-3 * scaleY, { worstY, scaleY });
     T.check(meta.pack + ': its output (' + rec.decode.layout + ') read as the reference reads it, letter for letter (' + sameText + ' of ' + N + ' lines; confidence within ' + worstConf.toFixed(3) + ' points), its decomposed letters composed, each letter keeping its probability', sameText === N && worstConf < 0.01 && !off.length, off);
-    T.check(meta.pack + ': it reads these lines about as its makers measured (CER ' + (100 * cer / n).toFixed(2) + ' % against the transcriptions)', cer / n < 0.08, (100 * cer / n).toFixed(2));
+    // as well as the reference reads them, where the fixtures give its CER on these lines (how well a model reads them
+    // is the reference's measure, in msocr); else under CATMuS's 8 %
+    const refCer = typeof meta.cer === 'number' ? meta.cer : null;
+    T.check(meta.pack + ': it reads these lines ' + (refCer === null ? 'about as its makers measured' : 'as well as the reference') + ' (CER ' + (100 * cer / n).toFixed(2) + ' % against the transcriptions' + (refCer === null ? '' : '; the reference ' + (100 * refCer).toFixed(2) + ' %') + ')',
+      refCer === null ? cer / n < 0.08 : cer / n <= refCer + 0.005, (100 * cer / n).toFixed(2));
   }
   T.done();
 })().catch((e) => { console.error(e); process.exit(1); });
@@ -123,8 +132,9 @@ async function codexPages(dir, ort, meta) {
       const xi = RD.input(crop, P, rec.prepare), pad = rec.prepare.pad || 0, li = readPng(path.join(dir, 'lines', p.k + '-' + i + '.png'));
       // (a colour line, kraken's colour recipe: each of its three planes against the fixture's R, G and B)
       let ok = xi.height === li.height && xi.width === li.width + 2 * pad && (xi.channels === 1 || li.channels >= 3);
-      const plane = xi.width * xi.height;
-      for (let c = 0; ok && c < xi.channels; c++) for (let yy = 0; ok && yy < li.height; yy++) for (let xx = 0; xx < li.width; xx++) if (Math.round((1 - xi.data[c * plane + yy * xi.width + pad + xx]) * 255) !== li.data[(yy * li.width + xx) * li.channels + c]) { ok = false; break; }
+      // (back to grey levels as the fixture keeps them: ink high 1 - v / 255, or ink low 2 (v / 255 - 0.5): Rabus's CRNN)
+      const plane = xi.width * xi.height, low = rec.prepare.scale === 'pm1', level = (v) => Math.round((low ? (v + 1) / 2 : 1 - v) * 255);
+      for (let c = 0; ok && c < xi.channels; c++) for (let yy = 0; ok && yy < li.height; yy++) for (let xx = 0; xx < li.width; xx++) if (level(xi.data[c * plane + yy * xi.width + pad + xx]) !== li.data[(yy * li.width + xx) * li.channels + c]) { ok = false; break; }
       if (ok) st.lines++;
       const y = await run(rs, xi.data, [1, xi.channels, xi.height, xi.width]);
       const tc = RD.toTC({ data: y.data, dims: y.dims }, rec.decode), r = RD.decode(tc.data, tc.T, tc.C, chars, rec.decode);

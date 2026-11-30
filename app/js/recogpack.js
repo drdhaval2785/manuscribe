@@ -63,10 +63,11 @@
   // segmenter may find lines as boxes (`kind` rtmdet-lines) and its recogniser read them with an attention decoder
   // (`decode.kind` parseq), in colour; 5: its segmenter's lines may be put in a codex's reading order (`order` xycut:
   // the Latin pack; a Manuscribe of version 4 would read them with the row finder made for pothis); 6: its recogniser
-  // may take lines in colour as kraken does (`prepare.colour`: PP-OCRv6) and read them in display
-  // order (`decode.bidi`: its output put in logical order, recogbidi.js), and a model's `fetch` may be a path from the
-  // pack's folder (a file several packs share on the site), and its codex's columns be read from the right (`order`
-  // xycut-rl: a script written right to left); `kinds` the segmenters, decoders and orders this Manuscribe reads
+  // may take lines in colour as kraken does (`prepare.colour`: PP-OCRv6), or grey with ink low (`prepare.scale` pm1:
+  // Rabus's CRNN), and read them in display order (`decode.bidi`: its output put in logical order, recogbidi.js); a
+  // model's `fetch` may be a path from the pack's folder (a file several packs share on the site); and a codex's
+  // columns may be read from the right (`order` xycut-rl: a script written right to left); `kinds` the segmenters,
+  // decoders and orders this Manuscribe reads
   const CODE = { pipeline: [1, 2, 3, 4, 5, 6], spacer: [1], runtimes: ['onnxruntime-web-1.31.1'], kinds: { segmenter: ['manuscribe', 'rtmdet-lines'], decode: ['ctc', 'parseq'], order: ['rows', 'xycut', 'xycut-rl'] } };
   const SOURCE = 'https://drdhaval2785.github.io/manuscribe-models/';
   const PREFS = 'manuscribe.recognition';
