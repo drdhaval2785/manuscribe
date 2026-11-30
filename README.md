@@ -1270,6 +1270,12 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   the other, a line that runs across a gutter cut there, not as a pothi's rows. A side is drawn 2,400 px high for it.
   On manuscripts it never learned from (two of them CATMuS's own test manuscripts) a whole page is read with about 5.5 %
   of its letters wrong, where CATMuS reads its own cut lines with 3.5–4 %. It has no language model yet.
+- **Chinese, in columns.** The Chinese pack (`lzh-Hant`, also offered for Chinese in traditional characters) reads
+  with CHAT's recogniser (Chinese Historical documents Automatic Transcription, by Colin Brisson, Frédéric Constant and
+  Marc Bui of the Numerica Sinologica consortium: prints and manuscripts of the 10th to the 20th century, 1.7 million
+  lines, more than 16,000 characters; CC BY-NC 4.0, so not for commercial use), converted from kraken to ONNX, each
+  column made black and white first as it learned, and NDL's line detector to find the columns. On CHAT's own sample
+  pages its full columns read as CHAT's makers' program reads them.
 - **Japanese, in columns.** The Japanese pack (`ja-Jpan`) is NDL古典籍OCR-Lite 1.4.3 of the National Diet Library of
   Japan (CC BY 4.0), made for classical Japanese books and Chinese books printed or copied in Japan (和古書, 漢籍): its
   line detector finds each column or row of a page as a box, they are read in NDL's own reading order (right to left,

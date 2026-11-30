@@ -182,8 +182,16 @@ async function pages(dir, ort) {
       const crop = RD.cut(page.data, page.width, page.height, 3, l.baseline, l.outline, P, l.band);
       const cf = path.join(dir, 'crops', p.k + '-' + i + '.png');
       if (fs.existsSync(cf)) { st.nCrops++; const c = readPng(cf); if (c.width === crop.width && c.height === crop.height && same(rgbOf(c), crop.data)) st.crops++; }
-      if (same(interleave(RD.image(crop, rec.prepare)), rgbOf(readPng(path.join(dir, 'lines', p.k + '-' + i + '.png'))))) st.images++;
       const xi = RD.input(crop, P, rec.prepare);
+      const li = readPng(path.join(dir, 'lines', p.k + '-' + i + '.png'));
+      if (rec.prepare.channels) { if (same(interleave(RD.image(crop, rec.prepare)), rgbOf(li))) st.images++; }
+      else {
+        // a grey recipe (CHAT's, binarised): the line as resized, against the reference's, before its padding
+        const pad = rec.prepare.pad || 0;
+        let ok = xi.height === li.height && xi.width === li.width + 2 * pad;
+        for (let yy = 0; ok && yy < li.height; yy++) for (let xx = 0; xx < li.width; xx++) if (Math.round((1 - xi.data[yy * xi.width + pad + xx]) * 255) !== li.data[(yy * li.width + xx) * li.channels]) { ok = false; break; }
+        if (ok) st.images++;
+      }
       const y = await run(rs, xi.data, [1, xi.channels, xi.height, xi.width]);
       const tc = RD.toTC({ data: y.data, dims: y.dims }, rec.decode);
       let stepsSame = true;
@@ -205,7 +213,7 @@ async function pages(dir, ort) {
   T.check(meta.pack + ': each page padded to a square and resized for the detector (' + prep.size + ', ' + prep.resize + ') as the reference resizes it, to the last grey level (' + st.squares + ' of ' + N + ')', st.squares === N, st.squares);
   T.check(meta.pack + ': the detector gives what ONNX Runtime gave the reference (largest difference ' + st.dets.toExponential(1) + '), and the boxes it finds within a px of the reference\'s (' + st.boxes + ' of ' + N + ' pages)', st.dets <= 2e-2 && st.boxes === N, st.boxOff);
   T.check(meta.pack + ': from the reference\'s output, the boxes found (' + st.found + ' of ' + N + '), NDL\'s reading order and its duplicates dropped (' + st.order + ' of ' + N + '), each box as a line (' + st.lines + ' of ' + N + ') as the reference has them', st.found === N && st.order === N && st.lines === N, st);
-  T.check(meta.pack + ': each line cut as the reference cuts it, a column turned a quarter anticlockwise (' + st.crops + ' of ' + st.nCrops + ' kept), and resized in colour for the recogniser (' + st.images + ' of ' + L + '), to the last grey level', st.crops === st.nCrops && st.nCrops > 0 && st.images === L, st);
+  T.check(meta.pack + ': each line cut as the reference cuts it, a column turned a quarter anticlockwise (' + st.crops + ' of ' + st.nCrops + ' kept), and made ready for the recogniser (' + st.images + ' of ' + L + (rec.prepare.channels ? ', in colour' : ', binarised at ' + rec.prepare.binarise) + '), to the last grey level', st.crops === st.nCrops && st.nCrops > 0 && st.images === L, st);
   T.check(meta.pack + ': the recogniser chooses as for the reference at every step (' + st.steps + ' of ' + L + ' lines; logits within ' + st.worstLogit.toExponential(1) + '), and its steps are read as the reference reads them (' + st.text + ' of ' + L + ' lines, confidence within ' + st.worstConf.toFixed(3) + ' points)', st.steps === L && st.worstLogit <= 1e-2 && st.text === L && st.worstConf < 0.05 && !st.off.length, st.off);
   // a whole side through RecogPage.run, as the worker runs it: one block, the lines in reading order, columns marked
   const p0 = meta.pages[0];

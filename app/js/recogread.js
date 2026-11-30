@@ -18,7 +18,8 @@
    input(crop, P, recipe)               -> {data: Float32Array, width, height, channels}: grey, scaled to the
                                         recogniser's height (PIL's bilinear), ink high (1 - grey / 255 in float32); an
                                         adapted model's recipe (its manifest's `prepare`: msocr/adapt.py) gives its own
-                                        height and stride, and `pad` px of white (0) on each side; or, with `channels`
+                                        height and stride, `pad` px of white (0) on each side, and `binarise` t
+                                        (the grey line black under t, white above, first); or, with `channels`
                                         (BGR, RGB), the line in colour resized to `width` x `height` whatever its
                                         proportions (the filter `resize`), each value v / 255, or 2 (v / 255 - 0.5)
                                         where `scale` is pm1, three planes (NDL's PARSeq: msocr reference's
@@ -148,7 +149,9 @@
       }
       return { data, width: r.width, height: r.height, channels: 3 };
     }
-    const g = crop.channels === 1 ? crop.data : R.grey(crop.data, crop.width, crop.height, crop.channels);
+    let g = crop.channels === 1 ? crop.data : R.grey(crop.data, crop.width, crop.height, crop.channels);
+    // a model trained on black and white lines (CHAT): grey under the threshold black, the rest white, before resizing
+    if (r.binarise) { const t = r.binarise; g = g.map((v) => (v < t ? 0 : 255)); }
     const [rw, rh] = R.recogniserSize(crop.width, crop.height, r.height || P.recogniser.height, r.stride || P.recogniser.stride);
     const small = R.resize(g, crop.width, crop.height, rw, rh);
     const pad = r.pad || 0, W = rw + 2 * pad;
