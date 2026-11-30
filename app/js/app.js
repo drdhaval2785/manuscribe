@@ -1608,34 +1608,46 @@
       .then((v) => { if (v === 'guide') App.showGuide(); });
   };
 
-  /* The guide: the way from a PDF to an edition, in seven steps, each with an example. Short on purpose: the README
-     is the manual, and the help (F1) lists the keys. The keys are shown with the modifier this project uses. */
+  /* The guide: the way from a PDF to an edition, in seven steps, each with an example, and from the first to the sixth
+     a picture of the step as it was done on one manuscript (tests/guide-shots.js takes them: LDII 82320, folio 1r, its
+     Viviktanāmasaṃgraha). Short on purpose: the README is the manual, and the help (F1) lists the keys. The keys are
+     shown with the modifier this project uses. A picture is shown at the step's width; a click shows it at its own size. */
   App.showGuide = function () {
     const k = Commands.keyLabel;
-    const step = (n, title, text, example) => U.el('section', { class: 'guide-step' },
+    const shot = (file, alt) => U.el('img', { class: 'guide-shot', src: 'img/guide/' + file + '.webp', alt, title: alt + ' (click: at its own size)', loading: 'lazy', decoding: 'async',
+      onclick: (e) => e.currentTarget.classList.toggle('full') });
+    const step = (n, title, text, example, ...shots) => U.el('section', { class: 'guide-step' },
       U.el('h3', null, U.el('span', { class: 'guide-n' }, String(n)), title),
       U.el('p', null, text),
-      example ? U.el('p', { class: 'guide-ex' }, example) : null);
+      example ? U.el('p', { class: 'guide-ex' }, example) : null,
+      shots.length ? U.el('div', { class: 'guide-shots' }, shots) : null);
     const body = U.el('div', { class: 'help-body guide' },
       U.el('p', { class: 'help' }, 'From the scans of a manuscript to a transcription, and from several transcriptions to an edition. Everything stays in this browser.'),
       step(1, 'Bring in the manuscript',
         'On the start screen, click ＋ New transcription and choose the PDF of the manuscript. Give the title of the text, the siglum of this manuscript, its language and script, its layout, and the folio the first page of the PDF shows.',
-        'Example: Raghuvaṃśa, siglum A, Sanskrit in Devanagari, the first PDF page showing folio 1v, one folio side to a page.'),
+        'Example: the Viviktanāmasaṃgraha, siglum A, Sanskrit in Devanagari, linear, 13 lines of about 100 akṣaras; the PDF\u2019s first page is the library\u2019s cover, so its second page shows folio 1r, one folio side to a page.',
+        shot('1-new', 'The New transcription dialog filled in for a manuscript of the Viviktanāmasaṃgraha')),
       step(2, 'Let recognition read it (OCR)',
         'Once only: ⚙ Settings › Recognition fetches the recognition pack, which then works without the internet. Above the scan, ⚡ Recognise (' + k('J') + ') reads the folio side: its blocks are found, and its lines proposed. The letters it was unsure of are marked. If a block is found wrongly, ⌖ Calibrate lets you draw it.',
-        'Example: ⚡ Recognise › This side and the next. A side takes a few seconds.'),
+        'Example: ⚡ Recognise above folio 1r: its 13 lines are proposed in a few seconds, the letters recognition was unsure of shaded, and the side marked “OCR: recognised, not yet read” in the status bar.',
+        shot('2-read', 'Folio 1r and the 13 lines recognition proposed for it')),
       step(3, 'Correct the lines',
         'Click a line, or click it on the scan, and correct it against the scan beside it. A line still as recognition proposed it is marked as proposed; ' + k('Y') + ' accepts it once it is right, and ' + k('Y', true) + ' accepts every line of the side. ' + k('PageDown') + ' goes to the next folio side. Without recognition, simply type: Enter at the end of each line of the manuscript.',
-        'Example: the scan reads रामो, recognition proposed रामा: correct the vowel sign, then ' + k('Y') + '.'),
+        'Example: recognition proposed श्रीहेमवंद्राचार्यः; the scan reads श्रीहेमचंद्राचार्यः: correct it, then ' + k('Y') + '. Above, the first seven lines are corrected and accepted; those below are still as proposed. Once the side is read, mark it so in the status bar (Level 1: First reading).',
+        shot('3-correct', 'The first seven lines corrected and accepted, the rest still as recognition proposed them')),
       step(4, 'Tag what the scribe did, and the text\u2019s structure',
         'Select the text and press its key, or click its button in the bar of tags: ' + k('D') + ' a deletion, ' + k('A') + ' an addition, ' + k('U') + ' an unclear reading, ' + k('N') + ' a note. ' + k('V') + ' begins a verse and asks for its ID, ' + k('L') + ' begins its next line, ' + k('V', true) + ' ends it; ' + k('P') + ' does the same for a paragraph. Give the IDs yourself: an edition compares its manuscripts by them.',
-        'Example: a word the scribe struck out: select it, ' + k('D') + '. The verse 1.1 of the work: ' + k('V') + ', ID v1.1.'),
+        'Example: a word the scribe struck out: select it, ' + k('D') + '; one added above the line: ' + k('A') + '; a reading not certain: ' + k('U') + '; a note of your own: ' + k('N') + ', in English, responsibility editorial. The opening verses of the commentary: ' + k('V') + ', IDs c0-1 and c0-2; its comment on verse 1.1: ' + k('P') + ', ID c1.1-1.',
+        shot('4-tags', 'A deletion, an addition above the line, an unclear reading and a note in the lines, and the note in the Tag panel')),
       step(5, 'Export the transcription',
         'Export… in the top bar: TEI XML for Saktumiva and other programs, or an HTML page to read and print (Print › Save as PDF). The dialog lists any problems first.',
-        'Example: Export… › TEI XML, or an HTML page › Download .xml.'),
+        'Example: Export… › TEI XML, or an HTML page › Download .xml. The text outside any paragraph or verse (the invocation, the comment that runs on to folio 1v) is listed first: it is wrapped in paragraphs of its own.',
+        shot('5-xml', 'The TEI XML of the transcription, ready to download')),
       step(6, 'Make an edition from several transcriptions',
         'On the start screen, ＋ New edition. It goes in three steps. 1 Witnesses: Add witnesses… adds the transcriptions, each with its own siglum; their IDs are checked. 2 Collate: the witnesses are compared block by block; in Text, word by word, the places where they differ are coloured: choose a reading (1–9), or emend. 3 Publish: the editor, the version and the licence; Export… then writes the edited text with its apparatus as PDF, HTML, LaTeX, Markdown or TEI.',
-        'Example: witnesses A, B and C; in block v1.1, A and B read रामः, C reads राम: the proposed text has रामः, the apparatus “रामः] C राम”.'),
+        'Example: a second transcription of the same side, B, with a few readings of its own, brought in from its XML; the two collated, A trusted first: 10 places where they differ. In block c1.1-1, B omits च नाम्नी: A\u2019s reading is chosen (1). Export… › PDF gives the edited text with its apparatus at the foot of the page, the editor\u2019s note among it.',
+        shot('6-collate', 'The collation of block c1.1-1: the places where the witnesses differ, coloured, and a reading chosen'),
+        shot('6-pdf', 'A page of the edition as exported to PDF: the text and its apparatus')),
       step(7, 'Keep it safe',
         'The work is saved in this browser as you go, but clearing the browser\u2019s data deletes it. ' + (U.isMac ? '⌘S' : 'Ctrl+S') + ' saves a backup file of a transcription; Back up everything on the start screen saves all of it. Open a backup or file… reads one back, here or on another computer.',
         null),

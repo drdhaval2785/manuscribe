@@ -6,11 +6,18 @@
    The list below is written by tools/precache.mjs, with a version made from the files' contents: a change to any
    file changes it, and the browser sees a new version. tests/t-offline.js checks that it is up to date. */
 // precache:start (written by tools/precache.mjs)
-const VERSION = "0.14.2-db9cd16c05";
+const VERSION = "0.14.2-f952e4e448";
 const FILES = [
   './',
   "css/app.css",
   "img/apple-touch-icon.png",
+  "img/guide/1-new.webp",
+  "img/guide/2-read.webp",
+  "img/guide/3-correct.webp",
+  "img/guide/4-tags.webp",
+  "img/guide/5-xml.webp",
+  "img/guide/6-collate.webp",
+  "img/guide/6-pdf.webp",
   "img/icon-192.png",
   "img/icon-512.png",
   "img/icon-maskable-512.png",

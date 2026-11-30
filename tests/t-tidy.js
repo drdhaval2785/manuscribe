@@ -49,14 +49,19 @@ const { launch, sleep, checks, WORK, SAMPLE, crashed } = require('./h');
     [...m.querySelectorAll('.modal-foot .btn')].find((b) => b.textContent === 'The guide').click(); await w(150);
     const g = document.querySelector('.modal'), title = g.querySelector('.modal-head h2').textContent, steps = [...g.querySelectorAll('.guide-step h3')].map((h) => h.textContent);
     const examples = g.querySelectorAll('.guide-ex').length;
+    // its pictures, loaded (they are shipped in app/img/guide and precached)
+    const imgs = [...g.querySelectorAll('img.guide-shot')];
+    for (const im of imgs) { im.loading = 'eager'; if (!im.complete) await new Promise((r) => { im.onload = im.onerror = r; }); }
+    const shots = { n: imgs.length, loaded: imgs.filter((im) => im.naturalWidth > 0).length, alt: imgs.every((im) => im.alt.length > 20), steps: [...g.querySelectorAll('.guide-step')].map((st) => st.querySelectorAll('img').length).join('') };
     await shut();
     document.getElementById('btn-guide').click(); await w(150);
     const again = !!document.querySelector('.modal .guide'); await shut();
     const ids = [...document.querySelectorAll('#topbar button')].map((b) => b.id), at = ids.indexOf('btn-guide');
-    return { heads, j: /Recognise folio sides/.test(text), y: /Accept every line proposed/.test(text), scan: /Click on the scan/.test(text), text: /Make the proposed reading your decision/.test(text), table: /Merge with the next column/.test(text), title, steps, examples, again, between: at > 0 && ids[at - 1] === 'btn-settings' && ids[at + 1] === 'btn-help' };
+    return { heads, j: /Recognise folio sides/.test(text), y: /Accept every line proposed/.test(text), scan: /Click on the scan/.test(text), text: /Make the proposed reading your decision/.test(text), table: /Merge with the next column/.test(text), title, steps, examples, shots, again, between: at > 0 && ids[at - 1] === 'btn-settings' && ids[at + 1] === 'btn-help' };
   });
   T.check('the help lists recognition (J, Y, ⇧Y), the click on the scan, and the keys of an edition’s text and letter table', help.heads.includes('Recognition and the scan') && help.heads.includes('In an edition') && help.j && help.y && help.scan && help.text && help.table, help);
   T.check('its The guide opens a short guide of seven steps, from the PDF to the edition, with examples; Guide in the top bar, between ⚙ and ?, opens it too', help.title === 'A short guide' && help.steps.length === 7 && /^1Bring in the manuscript/.test(help.steps[0]) && /edition/.test(help.steps[5]) && help.examples >= 5 && help.again && help.between, help);
+  T.check('the guide shows a picture of each of its first six steps (two of the edition), every one loaded and described', help.shots.steps === '1111120' && help.shots.loaded === help.shots.n && help.shots.n === 7 && help.shots.alt, help.shots);
   await page.evaluate(() => document.querySelector('[data-tab="ms"]').click());
   await sleep(300);
   const ms = await vis('#tab-ms');

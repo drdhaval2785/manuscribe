@@ -125,6 +125,11 @@ A few things come later, and are simply left out before:
 
 ## Your first transcription
 
+**Guide** in the top bar (and *A short guide* on the start screen) shows the way in seven steps, from a manuscript's
+PDF to an edition, each with a picture of the step as it was done on one manuscript (LDII 82320, its first folio side):
+the New transcription dialog, the side as recognition read it, the lines corrected, the tags, the XML, the collation of
+two transcriptions and a page of the edition's PDF.
+
 **1. Create it.** In the New transcription dialog:
 
 - choose the manuscript PDF (and, optionally, an XML transcription you already have);

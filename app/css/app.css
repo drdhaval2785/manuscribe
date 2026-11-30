@@ -366,6 +366,10 @@ table.keys td:first-child { white-space: nowrap; width: 1%; }
 .guide-n { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; }
 .guide-step p { margin: 0 0 6px 28px; line-height: 1.55; }
 .guide-ex { border-left: 3px solid var(--line-2); padding: 2px 0 2px 10px; color: var(--muted); }
+/* its pictures: at the step's width, framed; clicked, at their own size (the dialog scrolls) */
+.guide-shots { margin: 8px 0 4px 28px; display: grid; gap: 10px; }
+.guide-shot { display: block; width: 100%; height: auto; border: 1px solid var(--line-2); border-radius: 6px; cursor: zoom-in; background: #fff; }
+.guide-shot.full { width: auto; max-width: none; cursor: zoom-out; }
 .backup-list { display: grid; gap: 4px; max-height: 50vh; overflow: auto; }
 .backup-item { display: flex; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 6px; }
 .backup-item:hover { background: var(--panel-2); }
