@@ -104,10 +104,15 @@ const { launch, sleep, checks } = require('./h');
       await new Promise((r) => setTimeout(r, 300));
       const m = document.querySelector('.modal');
       const out = { cards: [...m.querySelectorAll('.layout-card')].map((c) => c.dataset.k).join(), sides: [...m.querySelectorAll('select option')].filter((o) => /side by side/.test(o.textContent)).length };
+      // every field within the dialog's width: a long option (two folio sides side by side, read from the right…) does
+      // not widen its column past the edge
+      const right = m.querySelector('.modal-body').getBoundingClientRect().right;
+      out.past = [...m.querySelectorAll('.new-project input, .new-project select')].filter((e) => e.getBoundingClientRect().right > right + 1).map((e) => e.outerHTML.slice(0, 60));
       document.querySelector('.modal .btn.ghost').click();
       return out;
     });
     T.check('New transcription offers two columns and glossed beside the others, and pages showing two sides side by side', /columns/.test(dialog.cards) && /glossed/.test(dialog.cards) && dialog.sides === 2, dialog);
+    T.check('New transcription keeps every field within its width (Each PDF page shows, with its long options, too)', !dialog.past.length, dialog.past);
     T.check('no errors in the page', !page.errors.length, page.errors);
   } finally {
     await browser.close();

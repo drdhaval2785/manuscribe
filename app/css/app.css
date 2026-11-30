@@ -233,7 +233,8 @@ body.calibrating #pdf-pane { flex: 1 1 auto; height: auto !important; }
 /* (columns that may be narrower than their fields' longest option, as a select of every script: the select fits) */
 .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .row3 { display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 8px; }
-.row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; }
+/* minmax(0, 1fr), as .row2: a column is not widened past the dialog by the longest option of its select */
+.row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
 
 /* ---------------- forms & buttons ---------------- */
 input[type=text], input[type=number], select, textarea {
@@ -417,7 +418,7 @@ body.no-project #topbar, body.no-project #main { visibility: hidden; }
   #sidebar { position: fixed; right: 0; top: 46px; bottom: 0; z-index: 25; box-shadow: -10px 0 30px rgba(0, 0, 0, .2); width: min(340px, 92vw); }
   .brand-name, .tb-select { display: none; }
   .layout-cards { grid-template-columns: repeat(2, 1fr); }
-  .row4 { grid-template-columns: repeat(2, 1fr); }
+  .row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .help-cols { grid-template-columns: 1fr; }
   .start-card { padding: 24px 18px; }
   /* no wider than the phone, or the browser zooms the whole page out to fit it */
