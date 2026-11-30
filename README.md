@@ -1276,6 +1276,12 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   lines, more than 16,000 characters; CC BY-NC 4.0, so not for commercial use), converted from kraken to ONNX, each
   column made black and white first as it learned, and NDL's line detector to find the columns. On CHAT's own sample
   pages its full columns read as CHAT's makers' program reads them.
+- **Greek, page by page.** The Greek pack (`grc-Grek`) reads with GreekHTR's recogniser for Greek minuscule of the 9th
+  to the 12th century (Annette von Stockhausen, Berlin-Brandenburg Academy of Sciences, Patristic Text Archive; CC BY-SA
+  4.0, published as a preview), converted from kraken to ONNX, its accents and breathings as written. It finds and
+  orders a page's lines as the Latin pack does (Manuscribe's segmenter, a codex's reading order, a side drawn 2,400 px
+  high). On EPARCHOS's pages, hands of about 1500–1530 that it never learned from, about 35 % of the letters are read
+  wrong, on whole pages as on their true lines: hands later than its centuries need another recogniser.
 - **Japanese, in columns.** The Japanese pack (`ja-Jpan`) is NDL古典籍OCR-Lite 1.4.3 of the National Diet Library of
   Japan (CC BY 4.0), made for classical Japanese books and Chinese books printed or copied in Japan (和古書, 漢籍): its
   line detector finds each column or row of a page as a box, they are read in NDL's own reading order (right to left,
