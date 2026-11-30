@@ -1262,6 +1262,14 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   century; graphemic, its abbreviations not resolved), converted from kraken to ONNX. Such a model keeps its makers'
   licence, which Settings shows with their names and where they published it, and each line is made ready as they
   made theirs (its own height and padding) before it is read. About the pack says so.
+- **Latin, page by page.** The Latin pack reads with CATMuS Medieval's recogniser (Latin, Old and Middle French,
+  Spanish and Italian hands of the 8th–16th centuries), its letters as the manuscript writes them, abbreviations
+  unexpanded (ꝑ, q̃, ꝯ): a diplomatic reading. Its line segmenter is Manuscribe's own, trained further on 569 Latin pages
+  whose lines people drew (CC BY datasets of HTR-United: CREMMA, HTRomance, Eutyches, Liber, the Paris Bible Project,
+  iForal, Rescribe), which its card names; and it reads a page as a codex: the lines in reading order, a column after
+  the other, a line that runs across a gutter cut there, not as a pothi's rows. A side is drawn 2,400 px high for it.
+  On manuscripts it never learned from (two of them CATMuS's own test manuscripts) a whole page is read with about 5.5 %
+  of its letters wrong, where CATMuS reads its own cut lines with 3.5–4 %. It has no language model yet.
 - **Japanese, in columns.** The Japanese pack (`ja-Jpan`) is NDL古典籍OCR-Lite 1.4.3 of the National Diet Library of
   Japan (CC BY 4.0), made for classical Japanese books and Chinese books printed or copied in Japan (和古書, 漢籍): its
   line detector finds each column or row of a page as a box, they are read in NDL's own reading order (right to left,

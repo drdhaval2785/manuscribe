@@ -22,6 +22,9 @@
               seg: an adapted segmenter's {kind, prepare}, or none (Manuscribe's own)}
      opts    {space: put in word spaces, progress(stage, k, n), untold: the lines segmented and the blocks they fall
               into found, the layout not given, and nothing read -> {untold: {box: rows}, lines, size, times}}
+   A pack whose segmenter is Manuscribe's own with seg.order xycut (the Latin pack) puts its pieces in reading order as
+   a codex's lines (RecogCols.pieceRows: cut at the gutters, ordered by the XY-cut, joined where they carry on one
+   another), one block "main", each cut with its band.
    A pack whose segmenter is a detector (seg.kind rtmdet-lines) finds the side's lines as boxes, puts them in reading
    order (RecogCols: NDL's), and gives them as one block, "main", whatever the layout: a column is a row whose
    baseline runs down it (`vertical`), cut with its own band (`band`); opts.untold finds nothing there.
@@ -117,6 +120,23 @@
     lap('segment');
     const m = V.maps(raw, sh, W, sw, P.segmenter);
     const lines = V.vectorize(m.pbase, m.up, m.down, sh, sw, P.segmenter.img_h / h, P.segmenter);
+    // a codex (a pack whose segmenter's order is xycut: the Latin pack): its pieces in reading order, one block
+    if (pack.seg && pack.seg.order === 'xycut') {
+      if (opts.untold) { lap('rows'); times.total = Date.now() - t0; say('done', 1, 1); return { untold: {}, lines: lines.length, size: [w, h], times }; }
+      const xr = ME.RecogCols.pieceRows(lines, g, w, h);
+      lap('rows');
+      const main = [];
+      for (let k = 0; k < xr.length; k++) {
+        say('read', k, xr.length);
+        const row = await read(xr[k].baseline, xr[k].outline, xr[k].band);
+        row.band = xr[k].band;
+        main.push(row);
+      }
+      lap('read');
+      times.total = Date.now() - t0;
+      say('done', 1, 1);
+      return { boxes: xr.length ? { main } : {}, lines: lines.length, size: [w, h], times };
+    }
     // opts.untold: only the blocks the lines fall into, the layout not given (a manuscript's layout told from its sides)
     if (opts.untold) {
       const untold = RR.untold(lines, g, w, h, P);

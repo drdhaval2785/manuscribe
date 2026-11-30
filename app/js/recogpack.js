@@ -61,8 +61,10 @@
 (function (ME) {
   // pipeline 2: a pack may carry a language model; 3: a pack may be an outside model adapted, with its recipe; 4: its
   // segmenter may find lines as boxes (`kind` rtmdet-lines) and its recogniser read them with an attention decoder
-  // (`decode.kind` parseq), in colour; `kinds` the segmenters and decoders this Manuscribe reads
-  const CODE = { pipeline: [1, 2, 3, 4], spacer: [1], runtimes: ['onnxruntime-web-1.31.1'], kinds: { segmenter: ['manuscribe', 'rtmdet-lines'], decode: ['ctc', 'parseq'] } };
+  // (`decode.kind` parseq), in colour; 5: its segmenter's lines may be put in a codex's reading order (`order` xycut:
+  // the Latin pack; a Manuscribe of version 4 would read them with the row finder made for pothis); `kinds` the
+  // segmenters, decoders and orders this Manuscribe reads
+  const CODE = { pipeline: [1, 2, 3, 4, 5], spacer: [1], runtimes: ['onnxruntime-web-1.31.1'], kinds: { segmenter: ['manuscribe', 'rtmdet-lines'], decode: ['ctc', 'parseq'], order: ['rows', 'xycut'] } };
   const SOURCE = 'https://drdhaval2785.github.io/manuscribe-models/';
   const PREFS = 'manuscribe.recognition';
   const PARTS = ['runtime', 'segmenter', 'recogniser', 'lm', 'spacer'];
@@ -132,6 +134,8 @@
     // (an index entry names no kinds: its manifest is asked)
     const mods = manifest.models || {}, segKind = mods.segmenter && (mods.segmenter.kind || 'manuscribe');
     if (segKind && typeof mods.segmenter === 'object' && !CODE.kinds.segmenter.includes(segKind)) return 'finds lines with a segmenter of a kind this Manuscribe does not know (' + segKind + ')';
+    const ord = mods.segmenter && typeof mods.segmenter === 'object' && mods.segmenter.order;
+    if (ord && !CODE.kinds.order.includes(ord)) return 'puts lines in an order this Manuscribe does not know (' + ord + ')';
     const dec = mods.recogniser && mods.recogniser.decode && mods.recogniser.decode.kind;
     if (dec && !CODE.kinds.decode.includes(dec)) return 'reads lines with a decoder this Manuscribe does not know (' + dec + ')';
     return '';
@@ -440,7 +444,7 @@
       models, P: JSON.parse(await text(pre + 'pipeline.json')), chars: JSON.parse(await text(pre + (rec.chars || 'recogniser_chars.json'))),
       S: spacer ? JSON.parse(await text(pre + 'spacer.json')) : null, threshold: spacer ? man.models.spacer.threshold : null, manifest: man, spacerLength: spacer ? spacerLength(man) : null,
       recipe: rec.prepare || null, how: rec.decode || null,
-      seg: seg.kind && seg.kind !== 'manuscribe' ? { kind: seg.kind, prepare: seg.prepare } : null,
+      seg: (seg.kind && seg.kind !== 'manuscribe') || (seg.order && seg.order !== 'rows') ? { kind: seg.kind || 'manuscribe', prepare: seg.prepare || null, order: seg.order || null } : null,
     };
   }
 

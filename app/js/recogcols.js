@@ -21,6 +21,15 @@
                                   page, as a column read downwards or a row read rightwards, its band chosen so that
                                   the cut copies the box's pixels exactly
 
+   A codex's lines from Manuscribe's own segmenter (a pack whose segmenter's `order` is "xycut": the Latin pack), as
+   the reference's columns.py has them: its pieces (RecogVector.vectorize) in reading order by the same XY-cut, not by
+   the row finder made for pothis, which runs a codex's columns into one row.
+   pieceBand(piece)            -> [above, below] from its outline
+   splitGutters(pieces, bands, g, w, h)   the pieces cut where they cross a gutter between columns -> {pieces, bands}
+   pieceRows(pieces, g, w, h)  -> [{baseline, outline, band}]: in reading order, pieces carrying on one another's
+                                  baseline joined
+   interp(x, xp, fp), percentile(values, q)   numpy's
+
    The reading order is NDL's, ported from ndlkotenocr-lite (src/reading_order/xy_cut/block_xy_cut.py and
    order/reorder.py), © National Diet Library, Japan, released under CC BY 4.0 (https://github.com/ndl-lab/
    ndlkotenocr-lite), as it runs in Kotenseki-Lite, whose every box is a main-text line: the boxes are drawn on a grid
@@ -228,5 +237,118 @@
     return { baseline: [[x0, cy], [x1 - 1, cy]], outline: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], band: [above, (y1 - y0) - above], vertical: false };
   }
 
-  ME.RecogCols = { detectorImage, detectorInput, found, ranks, order, line, floorDiv };
+  /* ---------- a codex's lines from Manuscribe's segmenter ---------- */
+
+  // numpy's interp: xp ascending; held at the ends; between two points, slope times the way from the left one
+  function interp(x, xp, fp) {
+    const n = xp.length;
+    if (x < xp[0]) return fp[0];
+    if (x > xp[n - 1] || x === xp[n - 1]) return fp[n - 1];
+    let lo = 0, hi = n - 1;                          // the last j with xp[j] <= x
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xp[m] <= x) lo = m; else hi = m; }
+    const slope = (fp[lo + 1] - fp[lo]) / (xp[lo + 1] - xp[lo]);
+    let v = slope * (x - xp[lo]) + fp[lo];
+    if (Number.isNaN(v)) { v = slope * (x - xp[lo + 1]) + fp[lo + 1]; if (Number.isNaN(v) && fp[lo] === fp[lo + 1]) v = fp[lo]; }
+    return v;
+  }
+  const byX = (pts) => pts.slice().sort((p, q) => (p[0] - q[0]) || (p[1] - q[1]));
+  const at = (bl, x) => interp(x, bl.map((q) => q[0]), bl.map((q) => q[1]));
+
+  function pieceBand(piece) {
+    const bl = byX(piece.baseline), x0 = bl[0][0], x1 = bl[bl.length - 1][0], poly = piece.boundary;
+    if (poly.length < 3) return [8.0, 3.0];
+    const ups = poly.map(([x, y]) => at(bl, Math.min(Math.max(x, x0), x1)) - y);
+    return [Math.max(2.0, Math.max(...ups)), Math.max(2.0, Math.max(...ups.map((u) => -u)))];
+  }
+
+  // numpy's percentile (linear, and its way of interpolating) of 8-bit values, by counting
+  function percentile(counts, n, q) {
+    const idx = (q / 100) * (n - 1), lo = Math.floor(idx), hi = Math.min(lo + 1, n - 1), t = idx - lo;
+    const kth = (k) => { let c = 0; for (let v = 0; v < 256; v++) { c += counts[v]; if (c > k) return v; } return 255; };
+    const a = kth(lo), b = kth(hi), d = b - a;
+    return t >= 0.5 ? b - d * (1 - t) : a + d * t;
+  }
+
+  function gaps(dark, x0, least) {
+    const runs = [];
+    let start = -1;
+    for (let i = 0; i <= dark.length; i++) {
+      const d = i === dark.length || dark[i];
+      if (!d && start < 0) start = i;
+      else if (d && start >= 0) { if (i - start >= least && start > 0 && i < dark.length) runs.push([x0 + start, x0 + i - 1]); start = -1; }
+    }
+    return runs;
+  }
+
+  function splitGutters(pieces, bands, g, W, H) {
+    const prof = pieces.map((l, k) => {
+      const bl = byX(l.baseline), [a, b] = bands[k];
+      const x0 = Math.trunc(Math.max(0, bl[0][0])), x1 = Math.trunc(Math.min(W - 1, bl[bl.length - 1][0]));
+      const xp = bl.map((q) => q[0]), fp = bl.map((q) => q[1]), cols = [];
+      for (let x = x0; x <= x1; x++) {
+        const y = interp(x, xp, fp);
+        cols.push([Math.min(H - 1, Math.max(0, Math.trunc(y - a))), Math.min(H - 1, Math.max(0, Math.trunc(y + b)))]);
+      }
+      return { x0, x1, cols };
+    });
+    const counts = new Float64Array(256);
+    let n = 0;
+    for (const p of prof) for (let i = 0; i < p.cols.length; i += 7) { const x = p.x0 + i, [t, bt] = p.cols[i]; for (let y = t; y <= bt; y++) { counts[g[y * W + x]]++; n++; } }
+    if (!n) { counts[255] = 1; n = 1; }
+    const thr = (percentile(counts, n, 90) + percentile(counts, n, 5)) / 2;
+    const darks = prof.map((p) => p.cols.map(([t, bt], i) => { let c = 0; const x = p.x0 + i; for (let y = t; y <= bt; y++) if (g[y * W + x] < thr) c++; return c >= 2; }));
+    const span = new Int32Array(W), gapc = new Int32Array(W);
+    prof.forEach((p, k) => {
+      if (!p.cols.length) return;
+      for (let x = p.x0; x <= p.x1; x++) span[x]++;
+      for (const [a, b] of gaps(darks[k], p.x0, 0.8 * (bands[k][0] + bands[k][1]))) for (let x = a; x <= b; x++) gapc[x]++;
+    });
+    const runs = [];
+    for (let x = 0; x < W;) {
+      if (gapc[x] >= 3 && gapc[x] * 2 >= span[x]) { let x1 = x; while (x1 + 1 < W && gapc[x1 + 1] >= 3 && gapc[x1 + 1] * 2 >= span[x1 + 1]) x1++; runs.push([x, x1]); x = x1 + 1; } else x++;
+    }
+    const outP = [], outB = [];
+    pieces.forEach((l, k) => {
+      const bl = byX(l.baseline), band = bands[k], h = band[0] + band[1], p = prof[k], cuts = [];
+      for (const [gx0, gx1] of runs) {
+        if (!p.cols.length || p.x0 >= gx0 || p.x1 <= gx1) continue;
+        const near = gaps(darks[k], p.x0, 0.25 * h).filter((r) => r[1] >= gx0 - h && r[0] <= gx1 + h);
+        if (near.length) { let best = near[0]; for (const r of near) if (r[1] - r[0] > best[1] - best[0]) best = r; cuts.push(best); }
+      }
+      if (!cuts.length) { outP.push(l); outB.push(band); return; }
+      cuts.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+      const edges = [bl[0][0] - 1].concat(...cuts, [bl[bl.length - 1][0] + 1]);
+      for (let e = 0; e < edges.length; e += 2) {
+        const lo = edges[e], hi = edges[e + 1];
+        const part = [[Math.max(lo, bl[0][0]), at(bl, lo)]].concat(bl.filter((q) => lo < q[0] && q[0] < hi), [[Math.min(hi, bl[bl.length - 1][0]), at(bl, hi)]]);
+        if (part[part.length - 1][0] - part[0][0] >= 2) { outP.push({ baseline: part, boundary: l.boundary.filter((q) => lo <= q[0] && q[0] <= hi) }); outB.push(band); }
+      }
+    });
+    return { pieces: outP, bands: outB };
+  }
+
+  function pieceRows(pieces0, g, W, H) {
+    if (!pieces0.length) return [];
+    const { pieces, bands } = splitGutters(pieces0, pieces0.map(pieceBand), g, W, H);
+    const boxes = pieces.map((l) => {
+      const pts = l.boundary.concat(l.baseline), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+      return [Math.trunc(Math.min(...xs)), Math.trunc(Math.min(...ys)), Math.trunc(Math.max(...xs)) + 1, Math.trunc(Math.max(...ys)) + 1, 1.0];
+    });
+    const r = ranks(boxes), rows = [];
+    for (const i of pieces.map((_, k) => k).sort((p, q) => r[p] - r[q])) {
+      const bl = byX(pieces[i].baseline), [a, b] = bands[i];
+      if (rows.length) {
+        const prev = rows[rows.length - 1], pbl = prev[0], [pa, pb] = prev[1];
+        const gap = bl[0][0] - pbl[pbl.length - 1][0], lh = Math.max(pa + pb, a + b);
+        if (-0.2 * lh <= gap && gap <= 4 * lh && Math.abs(bl[0][1] - pbl[pbl.length - 1][1]) <= 0.4 * Math.max(pa, a)) {
+          rows[rows.length - 1] = [pbl.concat(bl), [Math.max(pa, a), Math.max(pb, b)]];
+          continue;
+        }
+      }
+      rows.push([bl, [a, b]]);
+    }
+    return rows.map(([bl, [a, b]]) => ({ baseline: bl, band: [a, b], outline: bl.map(([x, y]) => [x, y - a]).concat(bl.slice().reverse().map(([x, y]) => [x, y + b])) }));
+  }
+
+  ME.RecogCols = { detectorImage, detectorInput, found, ranks, order, line, floorDiv, interp, percentile, pieceBand, splitGutters, pieceRows };
 });
