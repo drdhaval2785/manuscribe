@@ -152,9 +152,10 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       // no pack reads says so, and the pack comes back with Devanagari
       const wl = at('[data-recog="want-lang"]'), ws = at('[data-recog="want-script"]');
       out.want = { lang: wl.value, script: ws.value, first: wl.options[0].value + ',' + ws.options[0].value, langs: wl.options.length, scripts: ws.options.length, head: card ? card.querySelector('.recog-pack-head').textContent : '' };
-      wl.value = 'he'; wl.dispatchEvent(new Event('change'));
+      // (Tamil: the site has packs for Hebrew and Arabic now, none yet for Tamil)
+      wl.value = 'ta'; wl.dispatchEvent(new Event('change'));
       for (let k = 0; k < 50 && !host.querySelector('[data-recog="no-pack"]'); k++) await new Promise((r) => setTimeout(r, 100));
-      out.want.hebrew = { script: ws.value, none: !!host.querySelector('[data-recog="no-pack"]'), saved: ME.RecogPack.prefs().want };
+      out.want.tamil = { script: ws.value, none: !!host.querySelector('[data-recog="no-pack"]'), saved: ME.RecogPack.prefs().want };
       wl.value = 'sa'; wl.dispatchEvent(new Event('change'));
       for (let k = 0; k < 50 && !host.querySelector('[data-recog="pack"]'); k++) await new Promise((r) => setTimeout(r, 100));
       out.want.back = { script: ws.value, pack: (host.querySelector('[data-recog="pack"]') || {}).dataset.pack, saved: ME.RecogPack.prefs().want };
@@ -167,7 +168,7 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       return out;
     }, url, index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length - 1);
     T.check('Settings asks the language and script of the manuscripts, from every language and script of ISO, Sanskrit in Devanagari first and chosen; each pack says what it reads', panel.want.lang === 'sa' && panel.want.script === 'Deva' && panel.want.first === 'sa,Deva' && panel.want.langs > 600 && panel.want.scripts > 150 && /reads Sanskrit in Devanagari/.test(panel.want.head), panel.want);
-    T.check('a language whose script no pack reads (Hebrew) says so, and is remembered; Sanskrit again brings the pack back', panel.want.hebrew.script === 'Hebr' && panel.want.hebrew.none && panel.want.hebrew.saved === 'he-Hebr' && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
+    T.check('a language whose script no pack reads (Tamil) says so, and is remembered; Sanskrit again brings the pack back', panel.want.tamil.script === 'Taml' && panel.want.tamil.none && panel.want.tamil.saved === 'ta-Taml' && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
     T.check('the packs for a language and script: those made for it, the newest first, else those of its script (Marathi: the Sanskrit and Hindi packs of Devanagari, newest first); none for Arabic', panel.packsFor === 'd:a:true d:ba:false c::true ::false', panel.packsFor);
     T.check('Settings shows the newest pack first, with its five parts, the runtime, segmenter and recogniser required, all installed (' + panel.total + ')',
       panel.pack === index.latest && panel.newest && panel.rows === 4 + (nLm ? 1 : 0) && panel.fixed.join() === 'runtime,segmenter,recogniser' && panel.button === 'Installed' && panel.total.includes((added.total / 1e6).toFixed(1) + ' MB'), panel);
@@ -853,6 +854,40 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       T.check('Settings with Latin chosen shows the Latin pack, its recogniser credited to its source, and the Sanskrit pack among the others kept',
         multi.settings.shown === adapted.id && multi.settings.others.length === 1 && /outside model adapted/.test(multi.settings.recogniser) && /CC BY 4\.0/.test(multi.settings.recogniser), multi.settings);
       T.check('removing the Latin pack leaves the Sanskrit pack, and the runtime they shared, whole', multi.after === 'sa-Deva' && multi.saLoads === true, multi);
+    }
+
+    // ---- packs sharing files on the site (pipeline 6): the Arabic pack's recogniser is kept once for every PP-OCRv6
+    // pack (shared/), its segmenter is the Latin pack's (in that pack's folder); each `fetch` a path from its folder
+    const arab = index.packs.find((p) => p.origin === 'adapted' && p.script === 'ar-Arab');
+    if (!arab) T.skip('packs sharing files on the site', 'the site has no ar-Arab pack (manuscript_ocr: python -m msocr.adapt kraken … --shared …)');
+    else {
+      const man = JSON.parse(fs.readFileSync(path.join(SITE, arab.manifest), 'utf8')), r = man.models.recogniser, s = man.models.segmenter;
+      const sh = await page.evaluate(async (url, id) => {
+        const P = ME.RecogPack, out = {};
+        const rec = await P.install(url, id);                      // alone: both models fetched where their `fetch` points
+        out.fetched = rec.fetched;
+        const b = await P.load('ar-Arab');
+        out.bundle = { colour: !!(b.recipe && b.recipe.colour), height: b.recipe && b.recipe.height, bidi: !!(b.how && b.how.bidi && b.how.bidi.classes), order: b.seg && b.seg.order, chars: b.chars.length };
+        await P.install(url, (await (await fetch(url + 'index.json')).json()).latest_by_script['la-Latn']);
+        out.kept = (await P.installedAll()).map((x) => P.tagOf(x.manifest)).sort().join();
+        const was = P.prefs().want;
+        P.savePrefs({ want: 'ar-Arab' });
+        const host = ME.RecogView.settingsPanel();
+        document.body.append(host);
+        for (let k = 0; k < 100 && !host.querySelector('[data-recog="installed"] strong'); k++) await new Promise((res) => setTimeout(res, 100));
+        out.shown = (host.querySelector('[data-recog="installed"] strong') || {}).textContent;
+        out.recogniser = (host.querySelector('[data-recog="parts"] [data-part="recogniser"]') || {}).textContent || '';
+        host.remove();
+        P.savePrefs({ want: was });
+        await P.remove('ar-Arab');
+        await P.remove('la-Latn');
+        out.after = (await P.installedAll()).map((x) => P.tagOf(x.manifest)).join();
+        return out;
+      }, url, arab.id);
+      T.check('a pack whose recogniser the site keeps once (shared/) and whose segmenter is another pack\'s: both fetched where its manifest points from its folder, and checked (' + (sh.fetched / 1e6).toFixed(1) + ' MB)',
+        sh.fetched >= r.bytes + s.bytes && sh.kept === 'ar-Arab,la-Latn,sa-Deva' && sh.after === 'sa-Deva', sh);
+      T.check('the Arabic pack loads with kraken\'s colour lines (height ' + sh.bundle.height + '), its letters\' bidirectional classes and the codex\'s columns read from the right (' + sh.bundle.order + '); Settings credits PP-OCRv6 under Apache-2.0',
+        sh.bundle.colour && sh.bundle.height === r.prepare.height && sh.bundle.bidi && sh.bundle.order === 'xycut-rl' && sh.bundle.chars === r.classes - 1 && sh.shown === arab.id && /Apache-2\.0/.test(sh.recogniser), sh);
     }
 
     T.check('no errors in the page', !page.errors.length, page.errors);

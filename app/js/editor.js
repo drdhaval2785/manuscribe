@@ -129,6 +129,7 @@
   // The folio with its lines, not yet on the page (the exported HTML page is made from it too).
   Editor.buildFolio = function (project, entry, g) {
     const el = U.el('div', { class: 'folio layout-' + g.type + (project.settings.showMarkers ? '' : ' hide-markers') });
+    const rtl = Model.rtl(project);
     el.appendChild(U.el('div', { class: 'folio-texture' }));
     for (const side of ['top', 'bottom', 'left', 'right', 'foot']) el.appendChild(U.el('div', { class: 'margin margin-' + side, dataset: { side } }));
     for (const x of ruleXs(g).xs) el.appendChild(U.el('div', { class: 'rule', style: { left: x * 100 + '%' } }));
@@ -148,11 +149,11 @@
         const glossArr = Model.boxLines(project, entry.label, 'gloss');
         const mainArr = Model.boxLines(project, entry.label, 'main');
         for (let i = 0; i < n; i++) {
-          linesEl.appendChild(U.el('div', { class: 'row' }, makeLine('gloss', i, glossArr[i]), makeLine('main', i, mainArr[i])));
+          linesEl.appendChild(U.el('div', { class: 'row' }, makeLine('gloss', i, glossArr[i], rtl), makeLine('main', i, mainArr[i], rtl)));
         }
       } else {
         const arr = Model.boxLines(project, entry.label, box);
-        for (let i = 0; i < n; i++) linesEl.appendChild(makeLine(box, i, arr[i]));
+        for (let i = 0; i < n; i++) linesEl.appendChild(makeLine(box, i, arr[i], rtl));
       }
       for (let i = 0; i < n; i++) nums.appendChild(U.el('span', { dataset: { i: String(i) } }, Model.lineNumber(project, entry.label, box, i)));
       boxEl.append(nums, linesEl, makeBoxTag(box, n, g.type));
@@ -162,10 +163,10 @@
     return el;
   };
 
-  function makeLine(box, i, content) {
+  function makeLine(box, i, content, rtl) {
     const line = U.el('div', {
       class: 'line' + (box === 'gloss' ? ' gloss' : ''), contenteditable: 'true', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off',
-      dataset: { box, i: String(i) },
+      dataset: { box, i: String(i) }, dir: rtl ? 'rtl' : null,
     });
     line.appendChild(TEI.toHtml(content || ''));
     return line;
@@ -1166,7 +1167,9 @@
     const line = e.target.closest && e.target.closest('.line');
     if (!line || e.isComposing || e.keyCode === 229) return;
     const mod = e.ctrlKey || e.metaKey;
-    const k = e.key;
+    // in a line running right to left, ← goes on through the line and → back (Option/Alt + arrow, to the block lying
+    // that way, keeps its direction)
+    const k = line.dir === 'rtl' && !e.altKey ? ({ ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' }[e.key] || e.key) : e.key;
     if (isM(line) && marginKey(e, line)) return;
     if (k === 'Escape') { Editor.clearMulti(); Editor.clearKept(); if (Editor.pending) { Editor.setPending(null); U.toast('Tag start cancelled'); } return; }
     // typing lets a kept selection go (a tag's shortcut, with Alt, does not: it is for the kept passage)

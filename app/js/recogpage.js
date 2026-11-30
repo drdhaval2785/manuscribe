@@ -121,9 +121,10 @@
     const m = V.maps(raw, sh, W, sw, P.segmenter);
     const lines = V.vectorize(m.pbase, m.up, m.down, sh, sw, P.segmenter.img_h / h, P.segmenter);
     // a codex (a pack whose segmenter's order is xycut: the Latin pack): its pieces in reading order, one block
-    if (pack.seg && pack.seg.order === 'xycut') {
+    // (xycut-rl: a script written from right to left, whose columns are read from the right)
+    if (pack.seg && (pack.seg.order === 'xycut' || pack.seg.order === 'xycut-rl')) {
       if (opts.untold) { lap('rows'); times.total = Date.now() - t0; say('done', 1, 1); return { untold: {}, lines: lines.length, size: [w, h], times }; }
-      const xr = ME.RecogCols.pieceRows(lines, g, w, h);
+      const xr = ME.RecogCols.pieceRows(lines, g, w, h, pack.seg.order === 'xycut-rl');
       lap('rows');
       const main = [];
       for (let k = 0; k < xr.length; k++) {

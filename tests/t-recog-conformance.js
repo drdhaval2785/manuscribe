@@ -16,7 +16,7 @@ const ctx = { window: { ME: {} }, Math, Uint8Array, Int32Array, Float32Array, Fl
 vm.createContext(ctx);
 const ctxGlobals = { TextDecoder, DataView, Uint16Array, Blob: globalThis.Blob, Response: globalThis.Response, DecompressionStream: globalThis.DecompressionStream };
 Object.assign(ctx, ctxGlobals);
-for (const f of ['recogimage.js', 'recogvector.js', 'recogrows.js', 'recogread.js', 'recoglm.js', 'recogspace.js', 'recogpage.js'].filter((f) => fs.existsSync(path.join(ROOT, 'app', 'js', f)))) vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'js', f), 'utf8'), ctx);
+for (const f of ['recogimage.js', 'recogvector.js', 'recogrows.js', 'recogbidi.js', 'recogread.js', 'recoglm.js', 'recogspace.js', 'recogpage.js'].filter((f) => fs.existsSync(path.join(ROOT, 'app', 'js', f)))) vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'js', f), 'utf8'), ctx);
 const R = ctx.window.ME.RecogImage, V = ctx.window.ME.RecogVector, RR = ctx.window.ME.RecogRows, RD = ctx.window.ME.RecogRead, RP = ctx.window.ME.RecogPage, RL = ctx.window.ME.RecogLM;
 const zlib = require('zlib');
 // a pack's language model as the worker builds it (recoglm.js), from the pack's files; null where it has none

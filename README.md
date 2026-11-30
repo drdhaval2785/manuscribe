@@ -155,6 +155,12 @@ follows the letter down it; a click on a column goes to its line, at about the s
 block's divisions between its columns. On a phone the scan shows the whole side for such a manuscript, not a strip of
 three lines.
 
+*Lines from right to left.* A manuscript in a script written from right to left (Arabic, Hebrew, Syriac, Thaana, N'Ko,
+Samaritan, Mandaic and the other scripts so written), set by its script in the Manuscript tab (`ar-Arab`, `he-Hebr`,
+`syr-Syrc`, or a language such as `fa` whose script is), has its lines run from right to left in the typing area,
+each starting at the right; ← moves the caret on through a line and → back, and at the end of a line ← goes on to
+the next. Option/Alt with an arrow still goes to the block lying that way on the page.
+
 **3. Type.** Click a line and type. Press **Enter** at the end of each line of the manuscript.
 
 A line that does not end in a space continues its word on the next line, and the export marks this
@@ -1250,8 +1256,9 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   the site's packs for them. The segmenter and the recogniser go by the script, the language model and the word
   spacer by the language: where no pack is made for the language, those of its script are offered, with the advice to
   leave out their language model and word spacer; where no pack reads the script, Settings says so. A pack for
-  another script (Greek, Hebrew, or Japanese written in columns) needs no change to Manuscribe, only its publishing on
-  a site of the same form; each pack names its language and script in the site's index.
+  another script whose models read as those of a pack already made (Greek, as the Latin pack reads) needs no change to
+  Manuscribe, only its publishing on a site of the same form; each pack names its language and script in the site's
+  index, and the version of the pipeline it needs, so that a Manuscribe too old for it says so.
 - **A pack for each script, kept side by side.** A pack fetched for one language and script leaves the others in the
   browser; Settings shows the pack of the language and script chosen, and lists the others kept, each with its own
   **Remove**. A manuscript is read with the pack of its language and script (Manuscript tab), else with one of its
@@ -1282,6 +1289,23 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   orders a page's lines as the Latin pack does (Manuscribe's segmenter, a codex's reading order, a side drawn 2,400 px
   high). On EPARCHOS's pages, hands of about 1500–1530 that it never learned from, about 35 % of the letters are read
   wrong, on whole pages as on their true lines: hands later than its centuries need another recogniser.
+- **Arabic, Hebrew, Syriac and five other scripts, with one recogniser.** PP-OCRv6 (small) for kraken, by Benjamin
+  Kiessling (ALMAnaCH, Inria Paris; Apache-2.0), reads 44 languages in 10 scripts, handwritten and printed. Converted
+  from kraken to ONNX, it is kept once on Manuscribe's site for eight packs: Arabic script (`ar-Arab`, also offered for
+  Persian, Ottoman Turkish and Urdu), Hebrew (`he-Hebr`, and Yiddish), Syriac (`syr-Syrc`), Church Slavonic and the
+  other languages in Cyrillic (`cu-Cyrl`), Georgian (`ka-Geor`), Classical Armenian (`xcl-Armn`), Geʽez (`gez-Ethi`)
+  and Malayalam (`ml-Mlym`). A browser keeping several of them fetched its 13 MB once, and their segmenter is the
+  Latin pack's. It reads each line in colour, as kraken gives it, and writes what it sees from left to right as the line
+  lies; Manuscribe puts the line into the order it is read in by the Unicode bidirectional algorithm, as kraken does,
+  so that Arabic, Hebrew and Syriac come out right to left with their numbers left to right. A page's lines are found
+  and ordered as the Latin pack orders them, the columns of a codex written right to left read from the right. Its
+  makers measured 13.6 % of letters wrong in Arabic, 6.5 % in Hebrew, 6.7 % in Syriac, 11.5 % in Church Slavonic and
+  19.4 % in Georgian, on lines drawn at random from the manuscripts it learned from; it learned Classical Armenian and
+  Geʽez from printed lines it made itself only, and Malayalam from printed books only (36 % wrong there), so on
+  manuscripts in these three it will read far worse. On RASAM's Maghribi manuscripts, which it learned from, whole pages
+  read about 33 % wrong where their true lines read 18 % (much of the difference is text the dataset leaves
+  untranscribed); on a 15th-century Hebrew Mishneh Torah, also learned from, 6.7 % against 3.6 %. Its larger sister
+  (medium, 64 MB) reads a third fewer letters wrong but five times more slowly, about a minute a page without WebGPU.
 - **Japanese, in columns.** The Japanese pack (`ja-Jpan`) is NDL古典籍OCR-Lite 1.4.3 of the National Diet Library of
   Japan (CC BY 4.0), made for classical Japanese books and Chinese books printed or copied in Japan (和古書, 漢籍): its
   line detector finds each column or row of a page as a box, they are read in NDL's own reading order (right to left,

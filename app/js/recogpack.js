@@ -62,9 +62,12 @@
   // pipeline 2: a pack may carry a language model; 3: a pack may be an outside model adapted, with its recipe; 4: its
   // segmenter may find lines as boxes (`kind` rtmdet-lines) and its recogniser read them with an attention decoder
   // (`decode.kind` parseq), in colour; 5: its segmenter's lines may be put in a codex's reading order (`order` xycut:
-  // the Latin pack; a Manuscribe of version 4 would read them with the row finder made for pothis); `kinds` the
-  // segmenters, decoders and orders this Manuscribe reads
-  const CODE = { pipeline: [1, 2, 3, 4, 5], spacer: [1], runtimes: ['onnxruntime-web-1.31.1'], kinds: { segmenter: ['manuscribe', 'rtmdet-lines'], decode: ['ctc', 'parseq'], order: ['rows', 'xycut'] } };
+  // the Latin pack; a Manuscribe of version 4 would read them with the row finder made for pothis); 6: its recogniser
+  // may take lines in colour as kraken does (`prepare.colour`: PP-OCRv6) and read them in display
+  // order (`decode.bidi`: its output put in logical order, recogbidi.js), and a model's `fetch` may be a path from the
+  // pack's folder (a file several packs share on the site), and its codex's columns be read from the right (`order`
+  // xycut-rl: a script written right to left); `kinds` the segmenters, decoders and orders this Manuscribe reads
+  const CODE = { pipeline: [1, 2, 3, 4, 5, 6], spacer: [1], runtimes: ['onnxruntime-web-1.31.1'], kinds: { segmenter: ['manuscribe', 'rtmdet-lines'], decode: ['ctc', 'parseq'], order: ['rows', 'xycut', 'xycut-rl'] } };
   const SOURCE = 'https://drdhaval2785.github.io/manuscribe-models/';
   const PREFS = 'manuscribe.recognition';
   const PARTS = ['runtime', 'segmenter', 'recogniser', 'lm', 'spacer'];
@@ -262,7 +265,8 @@
     const rtBase = new URL(slash(rt.path), url).href;
     const sums = keptSums(await installed(tagOf(manifest))), anywhere = await keptAnywhere();
     const parts = partItems(manifest, rt.variants[vname]).map((p) => {
-      p.items.forEach((it) => { it.url = it.fetch || (it.runtime ? rtBase : base) + it.path; });
+      // (a `fetch` is an outside model's own address, or a path from the pack's folder to a file packs share)
+      p.items.forEach((it) => { it.url = it.fetch ? new URL(it.fetch, base).href : (it.runtime ? rtBase : base) + it.path; });
       const bytes = p.items.reduce((a, it) => a + (it.bytes || 0), 0);
       const toFetch = p.items.filter((it) => sums[it.key] !== it.sha256 && !anywhere.has(it.sha256)).reduce((a, it) => a + (it.bytes || 0), 0);
       return Object.assign(p, { bytes, toFetch, kept: p.items.every((it) => sums[it.key] === it.sha256) });
@@ -382,7 +386,10 @@
     const sums = Object.assign({}, keptSums(withRt), keptSums(old));
     const parts = partItems(best.m, runtime.files);
     const rtDir = rt ? rt.dir : '';
-    parts.forEach((p) => p.items.forEach((it) => { it.file = at((it.runtime ? rtDir : best.dir) + it.path); }));
+    // (a file the site keeps once for several packs, or another pack's segmenter: where its `fetch` points from the
+    // pack's folder, among the files chosen)
+    const from = (d, f) => decodeURIComponent(new URL(f, 'http://site/' + d).pathname.slice(1));
+    parts.forEach((p) => p.items.forEach((it) => { it.file = (it.fetch && !/:\/\//.test(it.fetch) && at(from(best.dir, it.fetch))) || at((it.runtime ? rtDir : best.dir) + it.path); }));
     const here = (it) => it.file || sums[it.key] === it.sha256;
     const missing = parts.filter((p) => p.required).flatMap((p) => p.items).filter((it) => !here(it)).map((it) => it.name);
     if (missing.length) throw new Error('missing: ' + missing.join(', '));

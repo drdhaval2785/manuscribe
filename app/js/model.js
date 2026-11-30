@@ -326,6 +326,16 @@
     return Model.DIRECTIONS.includes(d) ? d : Model.scriptDirection(project && project.meta && project.meta.script);
   };
   Model.vertical = (project) => Model.direction(project) !== 'horizontal-tb';
+  /* A manuscript whose script is written from right to left (meta.script: Arabic, Hebrew, Syriac, Thaana, N'Ko,
+     Samaritan, Mandaic and the others publish.js sets right to left): its lines run from right to left in the typing
+     area (dir="rtl" on each), where ← and → move the caret as they point. */
+  Model.RTL = new Set(['Arab', 'Hebr', 'Syrc', 'Thaa', 'Nkoo', 'Samr', 'Mand', 'Adlm', 'Rohg', 'Yezi', 'Mend', 'Phnx', 'Armi', 'Palm', 'Nbat', 'Hatr', 'Sarb', 'Narb', 'Avst', 'Prti', 'Phli', 'Phlp', 'Mani', 'Sogd', 'Sogo', 'Ougr', 'Elym', 'Chrs', 'Lydi', 'Mero', 'Merc', 'Khar', 'Cprt', 'Hung', 'Orkh']);
+  Model.scriptRtl = function (tag) {
+    const t = String(tag || ''), m = t.match(/^[a-zA-Z]{2,3}-([A-Z][a-z]{3})\b/);
+    const sc = m ? m[1] : (ME.Langs && /^[a-z]{2,3}$/.test(t) ? ME.Langs.ownScript(t) : '');
+    return Model.RTL.has(sc);
+  };
+  Model.rtl = (project) => !Model.vertical(project) && Model.scriptRtl(project && project.meta && project.meta.script);
 
   Model.lineCount = function (project, label, box) {
     const pg = project.pages[label];

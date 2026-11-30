@@ -14,7 +14,8 @@
                                   [[x0, y0, x1, y1, score]] in page px: those scoring over prep.threshold, each made
                                   prep.grow of its height longer at its top and bottom (NDL's 2 %), truncated to whole
                                   px; a box under a px wide or high is dropped
-   ranks(boxes)                NDL's reading order: the rank of each box
+   ranks(boxes, rtl)           NDL's reading order: the rank of each box (rtl: blocks side by side read from the
+                                  right, for a page written right to left)
    order(boxes)                the boxes in reading order; of two that follow one another and overlap by over 0.9 of
                                   the smaller, the one of the higher score (to three places) kept
    line(box, w, h)             -> {baseline, outline, band: [above, below], vertical} or null: the box, kept to the
@@ -26,8 +27,8 @@
    the row finder made for pothis, which runs a codex's columns into one row.
    pieceBand(piece)            -> [above, below] from its outline
    splitGutters(pieces, bands, g, w, h)   the pieces cut where they cross a gutter between columns -> {pieces, bands}
-   pieceRows(pieces, g, w, h)  -> [{baseline, outline, band}]: in reading order, pieces carrying on one another's
-                                  baseline joined
+   pieceRows(pieces, g, w, h, rtl)   -> [{baseline, outline, band}]: in reading order, pieces carrying on one
+                                  another's baseline joined (each row still cut from left to right as it lies)
    interp(x, xp, fp), percentile(values, q)   numpy's
 
    The reading order is NDL's, ported from ndlkotenocr-lite (src/reading_order/xy_cut/block_xy_cut.py and
@@ -36,7 +37,8 @@
    of 100·√n cells across the shorter side of the page; the grid is cut recursively where its rows or columns are
    emptiest (an XY-cut); each box goes to the leaf it overlaps most (by NDL's own measure, kept as it is); a leaf of
    mostly vertical lines is read from right to left, else from top to bottom, and the parts of a block cut side by side
-   from right to left where its lines are vertical. */
+   from right to left where its lines are vertical, or where the script is written from right to left (`order`
+   xycut-rl: Arabic, Hebrew, Syriac). */
 (window.ME.recogModule = window.ME.recogModule || function (f) { (window.ME.recogSources = window.ME.recogSources || []).push(f); f(window.ME); })(function (ME) {
   function detectorImage(page, prep) {
     const R = ME.RecogImage, { width: w, height: h, channels: ch } = page, m = Math.max(w, h), S = prep.size;
@@ -152,7 +154,9 @@
     return out;
   }
 
-  function sortNode(nd, b) {
+  // rtl: a page written from right to left (`order` xycut-rl): the blocks side by side read from the right, as NDL
+  // reads a page's columns
+  function sortNode(nd, b, rtl) {
     if (nd.lines.length) {
       const idx = nd.lines;
       nd.n = idx.length;
@@ -166,8 +170,8 @@
         nd.lines = perm.map((k) => idx[k]);
       }
     } else {
-      for (const c of nd.children) { const [n, nv] = sortNode(c, b); nd.n += n; nd.nv += nv; }
-      if (xSplit(nd) && vertical(nd)) nd.children.reverse();
+      for (const c of nd.children) { const [n, nv] = sortNode(c, b, rtl); nd.n += n; nd.nv += nv; }
+      if (xSplit(nd) && (vertical(nd) || rtl)) nd.children.reverse();
     }
     return [nd.n, nd.nv];
   }
@@ -178,7 +182,7 @@
     return r;
   }
 
-  function ranks(boxes) {
+  function ranks(boxes, rtl) {
     if (!boxes.length) return [];
     const b = grid(boxes);
     const W = Math.max(...b.map((x) => x[2])) + 1, H = Math.max(...b.map((x) => x[3])) + 1;
@@ -193,7 +197,7 @@
       lv.forEach((l, k) => { let o = overlap(box, [l.x0, l.y0, l.x1, l.y1]); if (Number.isNaN(o)) o = -Infinity; if (j < 0 || o > best) { best = o; j = k; } });
       lv[j].lines.push(i);
     });
-    sortNode(root, b);
+    sortNode(root, b, !!rtl);
     const out = new Array(boxes.length).fill(-1);
     rank(root, out, 0);
     return out;
@@ -327,21 +331,26 @@
     return { pieces: outP, bands: outB };
   }
 
-  function pieceRows(pieces0, g, W, H) {
+  function pieceRows(pieces0, g, W, H, rtl) {
     if (!pieces0.length) return [];
     const { pieces, bands } = splitGutters(pieces0, pieces0.map(pieceBand), g, W, H);
     const boxes = pieces.map((l) => {
       const pts = l.boundary.concat(l.baseline), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
       return [Math.trunc(Math.min(...xs)), Math.trunc(Math.min(...ys)), Math.trunc(Math.max(...xs)) + 1, Math.trunc(Math.max(...ys)) + 1, 1.0];
     });
-    const r = ranks(boxes), rows = [];
+    const r = ranks(boxes, rtl), rows = [];
     for (const i of pieces.map((_, k) => k).sort((p, q) => r[p] - r[q])) {
       const bl = byX(pieces[i].baseline), [a, b] = bands[i];
       if (rows.length) {
-        const prev = rows[rows.length - 1], pbl = prev[0], [pa, pb] = prev[1];
-        const gap = bl[0][0] - pbl[pbl.length - 1][0], lh = Math.max(pa + pb, a + b);
-        if (-0.2 * lh <= gap && gap <= 4 * lh && Math.abs(bl[0][1] - pbl[pbl.length - 1][1]) <= 0.4 * Math.max(pa, a)) {
-          rows[rows.length - 1] = [pbl.concat(bl), [Math.max(pa, a), Math.max(pb, b)]];
+        const prev = rows[rows.length - 1], pbl = prev[0], [pa, pb] = prev[1], lh = Math.max(pa + pb, a + b);
+        // R carries on L's baseline, L on the left: it starts at most a fifth of a line back from where L ends, at
+        // most four lines on, and level with it
+        const carries = (L, R) => { const gap = R[0][0] - L[L.length - 1][0]; return -0.2 * lh <= gap && gap <= 4 * lh && Math.abs(R[0][1] - L[L.length - 1][1]) <= 0.4 * Math.max(pa, a); };
+        // the next piece carries on the row to its right; on a page written right to left, first to its left (the
+        // baseline still joined from left to right)
+        const joined = rtl && carries(bl, pbl) ? bl.concat(pbl) : carries(pbl, bl) ? pbl.concat(bl) : null;
+        if (joined) {
+          rows[rows.length - 1] = [joined, [Math.max(pa, a), Math.max(pb, b)]];
           continue;
         }
       }

@@ -23,7 +23,8 @@
                                         (BGR, RGB), the line in colour resized to `width` x `height` whatever its
                                         proportions (the filter `resize`), each value v / 255, or 2 (v / 255 - 0.5)
                                         where `scale` is pm1, three planes (NDL's PARSeq: msocr reference's
-                                        recogniser_input)
+                                        recogniser_input); with `colour`, kraken's colour line (PP-OCRv6): R, G and
+                                        B each scaled to the height, padded and ink high as the grey line is
    image(crop, recipe)                  a colour recipe's line resized: [R, G, B] planes of width x height
    toTC(y, how)                         a recogniser's output as {data, T, C}: Manuscribe's own give (1, T, C);
                                         kraken's (1, C, 1, T) (`how.layout` NC1T: the manifest's `decode`)
@@ -32,7 +33,9 @@
                                         kept, in %; letters that come decomposed (`how.normal` NFD) are composed (NFC),
                                         a composed letter given the least probability of its parts; an attention
                                         decoder's output (`how.kind` parseq): the best class of each step up to the
-                                        first end (class 0), each a letter (class k + 1 is chars[k])
+                                        first end (class 0), each a letter (class k + 1 is chars[k]); a model reading in
+                                        display order (`how.bidi`, kraken's) has its line put in logical order first
+                                        (RecogBidi.reorder)
    The page is the page's pixels as read (grey, RGB or RGBA: `ch` values a pixel), not the grey page: the reference
    cuts the colour page and turns the line image grey afterwards. */
 (window.ME.recogModule = window.ME.recogModule || function (f) { (window.ME.recogSources = window.ME.recogSources || []).push(f); f(window.ME); })(function (ME) {
@@ -140,6 +143,14 @@
 
   function input(crop, P, recipe) {
     const R = ME.RecogImage, r = recipe || {};
+    if (r.colour) {
+      // kraken's colour lines (PP-OCRv6): each of R, G and B scaled, padded and made ink high as a grey line is
+      const [rw, rh] = R.recogniserSize(crop.width, crop.height, r.height, r.stride || P.recogniser.stride);
+      const planes = R.channels(crop.data, crop.width, crop.height, crop.channels, 3).map((q) => R.resize(q, crop.width, crop.height, rw, rh));
+      const pad = r.pad || 0, W = rw + 2 * pad, n = W * rh, data = new Float32Array(3 * n);
+      for (let c = 0; c < 3; c++) for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) data[c * n + y * W + pad + x] = Math.fround(1 - Math.fround(planes[c][y * rw + x] / 255));
+      return { data, width: W, height: rh, channels: 3 };
+    }
     if (r.channels === 'BGR' || r.channels === 'RGB') {
       const planes = image(crop, r), n = r.width * r.height, data = new Float32Array(3 * n);
       const order = r.channels === 'BGR' ? [2, 1, 0] : [0, 1, 2], pm1 = r.scale === 'pm1';
@@ -216,7 +227,9 @@
       }
       prev = best;
     }
-    const r = { text, conf: 100 * (kept ? sum / kept : 0), letters, pcts };
+    let r = { text, conf: 100 * (kept ? sum / kept : 0), letters, pcts };
+    // a model that reads in display order (kraken's): into logical order first, then composed (recogbidi.js)
+    if (how && how.bidi) r = ME.RecogBidi.reorder(r, how.bidi);
     return how && how.normal === 'NFD' ? compose(r) : r;
   }
 

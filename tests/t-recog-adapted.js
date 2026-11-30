@@ -26,7 +26,7 @@ const dirs = process.env.MANUSCRIBE_ADAPTED_FIXTURES ? [process.env.MANUSCRIBE_A
 const OUTSIDE = path.resolve(ROOT, '..', '..', 'lexicon_manuscripts', 'manuscript_ocr', 'data', 'outside');
 const ctx = { window: { ME: {} }, Math, Uint8Array, Int32Array, Float32Array, Float64Array, BigInt64Array, Array, Map, Infinity, Number, Object, Date, String };
 vm.createContext(ctx);
-for (const f of ['recogimage.js', 'recogvector.js', 'recogrows.js', 'recogcols.js', 'recogread.js', 'recogpage.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'js', f), 'utf8'), ctx, { filename: f });
+for (const f of ['recogimage.js', 'recogvector.js', 'recogrows.js', 'recogcols.js', 'recogbidi.js', 'recogread.js', 'recogpage.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'js', f), 'utf8'), ctx, { filename: f });
 const RD = ctx.window.ME.RecogRead, RC = ctx.window.ME.RecogCols, RP = ctx.window.ME.RecogPage, RV = ctx.window.ME.RecogVector, RI = ctx.window.ME.RecogImage;
 const readF32 = (file) => { const b = fs.readFileSync(file); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); };
 const maxDiff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - b[i])); return d; };
@@ -87,10 +87,13 @@ async function codexPages(dir, ort, meta) {
   const seg = man.models.segmenter, rec = man.models.recogniser;
   const P = JSON.parse(fs.readFileSync(path.join(packDir, 'pipeline.json'), 'utf8'));
   const chars = JSON.parse(fs.readFileSync(path.join(packDir, rec.chars), 'utf8'));
-  const ss = await ort.InferenceSession.create(fs.readFileSync(path.join(packDir, seg.file)), { executionProviders: ['wasm'] });
-  const rs = await ort.InferenceSession.create(fs.readFileSync(path.join(packDir, rec.file)), { executionProviders: ['wasm'] });
+  // (a file the site keeps once for several packs: its `fetch` is the path to it from the pack's folder)
+  const siteFile = (m) => (m.fetch && !/:\/\//.test(m.fetch) ? path.join(packDir, m.fetch) : path.join(packDir, m.file));
+  const ss = await ort.InferenceSession.create(fs.readFileSync(siteFile(seg)), { executionProviders: ['wasm'] });
+  const rs = await ort.InferenceSession.create(fs.readFileSync(siteFile(rec)), { executionProviders: ['wasm'] });
   const run = async (s, x, dims) => (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, dims) }))[s.outputNames[0]];
   const st = { input: 0, out: 0, pieces: 0, rows: 0, crops: 0, nCrops: 0, lines: 0, text: 0, conf: 0, n: 0, off: [] };
+  const rtl = seg.order === 'xycut-rl';
   const pagesRead = [];
   for (const p of meta.pages) {
     const page = readPng(path.join(dir, 'pages', p.k + '.png'));
@@ -110,7 +113,7 @@ async function codexPages(dir, ort, meta) {
     // way or the other by the last bit of a sum numpy and JavaScript add in their own order
     const near = pieces.length === p.pieces.length && pieces.every((l, i) => ['baseline', 'boundary'].every((k) => l[k].length === p.pieces[i][k].length && l[k].every((q, j) => Math.abs(q[0] - p.pieces[i][k][j][0]) <= 1 && Math.abs(q[1] - p.pieces[i][k][j][1]) <= 1)));
     if (near) st.pieces++; else st.off.push(p.source + ': pieces ' + pieces.length + ' / ' + p.pieces.length);
-    const rows = RC.pieceRows(p.pieces, g, w, h);
+    const rows = RC.pieceRows(p.pieces, g, w, h, rtl);
     if (JSON.stringify(rows.map((r) => [r.baseline, r.band, r.outline])) === JSON.stringify(p.lines.map((r) => [r.baseline, r.band, r.outline]))) st.rows++;
     else st.off.push(p.source + ': rows ' + rows.length + ' / ' + p.lines.length);
     for (let i = 0; i < Math.min(rows.length, p.lines.length); i++) {
@@ -118,10 +121,12 @@ async function codexPages(dir, ort, meta) {
       const cf = path.join(dir, 'crops', p.k + '-' + i + '.png');
       if (fs.existsSync(cf)) { st.nCrops++; const c = readPng(cf); if (c.width === crop.width && c.height === crop.height && same(rgbOf(c), crop.data)) st.crops++; }
       const xi = RD.input(crop, P, rec.prepare), pad = rec.prepare.pad || 0, li = readPng(path.join(dir, 'lines', p.k + '-' + i + '.png'));
-      let ok = xi.height === li.height && xi.width === li.width + 2 * pad;
-      for (let yy = 0; ok && yy < li.height; yy++) for (let xx = 0; xx < li.width; xx++) if (Math.round((1 - xi.data[yy * xi.width + pad + xx]) * 255) !== li.data[(yy * li.width + xx) * li.channels]) { ok = false; break; }
+      // (a colour line, kraken's colour recipe: each of its three planes against the fixture's R, G and B)
+      let ok = xi.height === li.height && xi.width === li.width + 2 * pad && (xi.channels === 1 || li.channels >= 3);
+      const plane = xi.width * xi.height;
+      for (let c = 0; ok && c < xi.channels; c++) for (let yy = 0; ok && yy < li.height; yy++) for (let xx = 0; xx < li.width; xx++) if (Math.round((1 - xi.data[c * plane + yy * xi.width + pad + xx]) * 255) !== li.data[(yy * li.width + xx) * li.channels + c]) { ok = false; break; }
       if (ok) st.lines++;
-      const y = await run(rs, xi.data, [1, 1, xi.height, xi.width]);
+      const y = await run(rs, xi.data, [1, xi.channels, xi.height, xi.width]);
       const tc = RD.toTC({ data: y.data, dims: y.dims }, rec.decode), r = RD.decode(tc.data, tc.T, tc.C, chars, rec.decode);
       if (r.text === want.text) st.text++; else st.off.push(p.source + ' ' + i + ': ' + JSON.stringify(r.text.slice(0, 30)) + ' / ' + JSON.stringify(want.text.slice(0, 30)));
       st.conf = Math.max(st.conf, Math.abs(r.conf - want.conf));
@@ -130,8 +135,8 @@ async function codexPages(dir, ort, meta) {
   }
   const N = meta.pages.length, L = meta.pages.reduce((a, p) => a + p.lines.length, 0);
   T.check(meta.pack + ': each side scaled for its segmenter (' + P.segmenter.img_h + ' px, the pack\'s own height) as the reference scales it (' + st.input + ' of ' + N + '), the segmenter giving what it gave the reference (largest difference ' + st.out.toExponential(1) + ')', st.input === N && st.out <= 2e-3, st);
-  T.check(meta.pack + ': from the reference\'s output, the segmenter\'s pieces within a px (' + st.pieces + ' of ' + N + ') and, from its pieces, a codex\'s rows (cut at the gutters, in the XY-cut\'s order, joined: ' + st.rows + ' of ' + N + ' pages) as the reference has them', st.pieces === N && st.rows === N, st.off);
-  T.check(meta.pack + ': each row cut (' + st.crops + ' of ' + st.nCrops + ' kept) and made ready for the recogniser (' + st.lines + ' of ' + L + ') as the reference does, to the last grey level, and read as it reads it (' + st.text + ' of ' + L + '; confidence within ' + st.conf.toFixed(3) + ' points)', st.crops === st.nCrops && st.nCrops > 0 && st.lines === L && st.text === L && st.conf < 0.05, st.off);
+  T.check(meta.pack + ': from the reference\'s output, the segmenter\'s pieces within a px (' + st.pieces + ' of ' + N + ') and, from its pieces, a codex\'s rows (cut at the gutters, in the XY-cut\'s order' + (rtl ? ', its columns from the right' : '') + ', joined: ' + st.rows + ' of ' + N + ' pages) as the reference has them', st.pieces === N && st.rows === N, st.off);
+  T.check(meta.pack + ': each row cut (' + st.crops + ' of ' + st.nCrops + ' kept) and made ready for the recogniser (' + st.lines + ' of ' + L + (rec.prepare.colour ? ', in colour' : '') + ') as the reference does, to the last grey level, and read as it reads it' + (rec.decode.bidi ? ', put in the order it is read in' : '') + ' (' + st.text + ' of ' + L + '; confidence within ' + st.conf.toFixed(3) + ' points)', st.crops === st.nCrops && st.nCrops > 0 && st.lines === L && st.text === L && st.conf < 0.05, st.off);
   const p0 = meta.pages[0];
   const nets = { segment: async (x, h, W) => (await run(ss, x, [1, 1, h, W])).data, recognise: async (x, h, w, c) => { const y = await run(rs, x, [1, c || 1, h, w]); return { data: y.data, dims: y.dims }; } };
   const res = await RP.run(pagesRead[0], 'linear', nets, { P, chars, recipe: rec.prepare, how: rec.decode, seg: { kind: 'manuscribe', order: seg.order, prepare: null }, lm: null }, {});
