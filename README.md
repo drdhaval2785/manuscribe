@@ -1333,6 +1333,13 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   printed Burmese and Pali (nissaya) lines rendered from fonts: 0.77 % of letters wrong on printed pages, but about 42 %
   on 100 lines of the Burma Library's scans of modern documents (public domain), where lines set in bold or mixing in
   English it often leaves nearly empty; manuscripts it never learned.
+- **Tamil, Telugu, Kannada, Thai and Korean, in print.** The Tamil (`ta-Taml`), Telugu (`te-Telu`), Thai (`th-Thai`)
+  and Korean (`ko-Kore`) packs read with PaddleOCR's PP-OCRv5 recognisers for those languages (PaddlePaddle, Apache-2.0),
+  which Manuscribe fetches from PaddlePaddle's own repositories at a fixed version; the Kannada pack (`kn-Knda`) with
+  EasyOCR's (JaidedAI, Apache-2.0), converted to ONNX. They were made for printed text and text in photographs: lines
+  printed in a common font they read all but perfectly (none to 0.6 % of letters wrong on test lines Chrome drew), and
+  a manuscript hand they never learned. Korean is read in rows, not in columns. Bengali waits for a smaller model:
+  EasyOCR's is 215 MB.
 - **Japanese, in columns.** The Japanese pack (`ja-Jpan`) is NDL古典籍OCR-Lite 1.4.3 of the National Diet Library of
   Japan (CC BY 4.0), made for classical Japanese books and Chinese books printed or copied in Japan (和古書, 漢籍): its
   line detector finds each column or row of a page as a box, they are read in NDL's own reading order (right to left,

@@ -68,7 +68,7 @@ const maxDiff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d = Ma
       cer += lev(r.text, l.truth); n += l.truth.length;
     }
     const N = meta.lines.length;
-    T.check(meta.pack + ': each line made ready by the recipe (height ' + rec.prepare.height + ', ' + rec.prepare.pad + ' px of white each side) as the reference makes it (' + sameShape + ' of ' + N + ' the same size; largest difference ' + worstX.toExponential(1) + ')', sameShape === N && worstX <= 1e-6, { sameShape, worstX });
+    T.check(meta.pack + ': each line made ready by the recipe (height ' + rec.prepare.height + ', ' + (rec.prepare.min_width ? 'at least ' + rec.prepare.min_width + ' px wide' : (rec.prepare.pad || 0) + ' px of white each side') + ') as the reference makes it (' + sameShape + ' of ' + N + ' the same size; largest difference ' + worstX.toExponential(1) + ')', sameShape === N && worstX <= 1e-6, { sameShape, worstX });
     // (within 2e-3 of an output's largest value: kraken's are probabilities, at most 1; PP-OCRv6's raw logits run to tens)
     T.check(meta.pack + ': the network gives what ONNX Runtime gave the reference (largest difference ' + worstY.toExponential(1) + (scaleY > 1 ? ' of values up to ' + scaleY.toFixed(0) : '') + ')', worstY <= 2e-3 * scaleY, { worstY, scaleY });
     T.check(meta.pack + ': its output (' + rec.decode.layout + ') read as the reference reads it, letter for letter (' + sameText + ' of ' + N + ' lines; confidence within ' + worstConf.toFixed(3) + ' points), its decomposed letters composed, each letter keeping its probability', sameText === N && worstConf < 0.01 && !off.length, off);

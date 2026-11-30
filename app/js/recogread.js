@@ -24,8 +24,10 @@
                                         (BGR, RGB), the line in colour resized to `width` x `height` whatever its
                                         proportions (the filter `resize`), each value v / 255, or 2 (v / 255 - 0.5)
                                         where `scale` is pm1, three planes (NDL's PARSeq: msocr reference's
-                                        recogniser_input); with `colour`, kraken's colour line (PP-OCRv6): R, G and
-                                        B each scaled to the height, padded and ink high as the grey line is
+                                        recogniser_input; with no `width`, the height and a width in proportion,
+                                        padded on the right to `min_width` with `fill`: PaddleOCR's); with `colour`,
+                                        kraken's colour line (PP-OCRv6): R, G and B each scaled to the height, padded
+                                        and ink high as the grey line is
    image(crop, recipe)                  a colour recipe's line resized: [R, G, B] planes of width x height
    toTC(y, how)                         a recogniser's output as {data, T, C}: Manuscribe's own give (1, T, C);
                                         kraken's (1, C, 1, T) (`how.layout` NC1T: the manifest's `decode`); a CRNN
@@ -37,7 +39,8 @@
                                         decoder's output (`how.kind` parseq): the best class of each step up to the
                                         first end (class 0), each a letter (class k + 1 is chars[k]); a model reading in
                                         display order (`how.bidi`, kraken's) has its line put in logical order first
-                                        (RecogBidi.reorder)
+                                        (RecogBidi.reorder); an output already of probabilities (`how.probs`,
+                                        PaddleOCR's) is read as it is
    The page is the page's pixels as read (grey, RGB or RGBA: `ch` values a pixel), not the grey page: the reference
    cuts the colour page and turns the line image grey afterwards. */
 (window.ME.recogModule = window.ME.recogModule || function (f) { (window.ME.recogSources = window.ME.recogSources || []).push(f); f(window.ME); })(function (ME) {
@@ -138,9 +141,13 @@
     return cutLine(page, w, h, ch, baseline, above, below, P.cutter.smooth);
   }
 
+  // (no `width`: the line's height and a width in proportion, as PaddleOCR's)
+  function imageSize(crop, r) {
+    return r.width ? [r.width, r.height] : ME.RecogImage.recogniserSize(crop.width, crop.height, r.height, r.stride || 8);
+  }
   function image(crop, r) {
-    const R = ME.RecogImage;
-    return R.channels(crop.data, crop.width, crop.height, crop.channels, 3).map((p) => R.resize(p, crop.width, crop.height, r.width, r.height, r.resize || 'bilinear'));
+    const R = ME.RecogImage, [w, h] = imageSize(crop, r);
+    return R.channels(crop.data, crop.width, crop.height, crop.channels, 3).map((p) => R.resize(p, crop.width, crop.height, w, h, r.resize || 'bilinear'));
   }
 
   function input(crop, P, recipe) {
@@ -154,19 +161,21 @@
       return { data, width: W, height: rh, channels: 3 };
     }
     if (r.channels === 'BGR' || r.channels === 'RGB') {
-      const planes = image(crop, r), n = r.width * r.height, data = new Float32Array(3 * n);
+      const planes = image(crop, r), [w, h] = imageSize(crop, r), W = Math.max(w, r.min_width || 0), n = W * h;
       const order = r.channels === 'BGR' ? [2, 1, 0] : [0, 1, 2], pm1 = r.scale === 'pm1';
+      // (PaddleOCR's line: padded on the right to its least width with `fill`, 0 once scaled: a mid grey)
+      const data = new Float32Array(3 * n).fill(r.fill || 0);
       for (let c = 0; c < 3; c++) {
         const p = planes[order[c]];
-        for (let i = 0; i < n; i++) data[c * n + i] = Math.fround(pm1 ? 2.0 * (p[i] / 255.0 - 0.5) : p[i] / 255.0);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[c * n + y * W + x] = Math.fround(pm1 ? 2.0 * (p[y * w + x] / 255.0 - 0.5) : p[y * w + x] / 255.0);
       }
-      return { data, width: r.width, height: r.height, channels: 3 };
+      return { data, width: W, height: h, channels: 3 };
     }
     let g = crop.channels === 1 ? crop.data : R.grey(crop.data, crop.width, crop.height, crop.channels);
     // a model trained on black and white lines (CHAT): grey under the threshold black, the rest white, before resizing
     if (r.binarise) { const t = r.binarise; g = g.map((v) => (v < t ? 0 : 255)); }
     const [rw, rh] = R.recogniserSize(crop.width, crop.height, r.height || P.recogniser.height, r.stride || P.recogniser.stride);
-    const small = R.resize(g, crop.width, crop.height, rw, rh);
+    const small = R.resize(g, crop.width, crop.height, rw, rh, r.resize || 'bilinear');   // (EasyOCR's: bicubic)
     const pad = r.pad || 0, W = rw + 2 * pad;
     const data = new Float32Array(W * rh);          // the padding white: 0 once the ink is high
     if (r.scale === 'pm1') {
@@ -227,7 +236,9 @@
       for (let c = 1; c < C; c++) if (logits[o + c] > logits[o + best]) best = c;
       if (best !== prev && best !== blank) {
         let z = 0;
-        for (let c = 0; c < C; c++) z += Math.exp(logits[o + c] - logits[o + best]);
+        // (an output already of probabilities, PaddleOCR's: the best one's own; else softmax)
+        if (how && how.probs) z = 1 / logits[o + best];
+        else for (let c = 0; c < C; c++) z += Math.exp(logits[o + c] - logits[o + best]);
         const ch = chars[best > blank ? best - 1 : best];
         text += ch;
         sum += 1 / z;
