@@ -1252,16 +1252,17 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
 - **The first recogniser reads the hands it learned from well and others poorly.** Newer models replace it through
   the site, with no change to Manuscribe; the Manuscript tab's error rate tells you how well it reads yours.
 - **A pack reads one language in one script.** Settings › Recognition asks the language of the manuscripts and their
-  script, from every language of ISO 639 and script of ISO 15924, Sanskrit in Devanagari first and chosen, and lists
-  the site's packs for them. The segmenter and the recogniser go by the script, the language model and the word
-  spacer by the language: where no pack is made for the language, those of its script are offered, with the advice to
-  leave out their language model and word spacer; where no pack reads the script, Settings says so. A language is
-  offered first the script its manuscripts are written in where that is not the one used for it today (Classical
-  Armenian in Armenian and Old Georgian in Georgian, not Latin; the Prakrits of the Jains in Devanagari); any other
-  script can be chosen from the list of all. A pack for
-  another script whose models read as those of a pack already made (Greek, as the Latin pack reads) needs no change to
-  Manuscribe, only its publishing on a site of the same form; each pack names its language and script in the site's
-  index, and the version of the pipeline it needs, so that a Manuscribe too old for it says so.
+  script, from those the packs read (Sanskrit in Devanagari first and chosen; Latin, Greek, Church Slavonic in
+  Cyrillic and in Glagolitic, Georgian, Classical Armenian, Arabic, Hebrew in its square script and in Samaritan,
+  Syriac, Geʽez, Malayalam, Tamil, Telugu, Kannada, Thai, Khmer, Burmese, Korean, Japanese and Literary Chinese), and
+  lists the site's packs for them. A pack published on the site since is offered once the site is read. The
+  segmenter and the recogniser go by the script, the language model and the word spacer by the language: a manuscript
+  in another language of one of these scripts (Hindi or Marathi in Devanagari, Persian in Arabic) is read by its
+  script's pack, and where no pack is made for the language chosen, those of its script are offered, with the advice
+  to leave out their language model and word spacer; where no pack on the site given reads the script, Settings says
+  so. A pack for another script whose models read as those of a pack already made (Greek, as the Latin pack reads)
+  needs no change to Manuscribe, only its publishing on a site of the same form; each pack names its language and
+  script in the site's index, and the version of the pipeline it needs, so that a Manuscribe too old for it says so.
 - **A pack for each script, kept side by side.** A pack fetched for one language and script leaves the others in the
   browser; Settings shows the pack of the language and script chosen, and lists the others kept, each with its own
   **Remove**. A manuscript is read with the pack of its language and script (Manuscript tab), else with one of its

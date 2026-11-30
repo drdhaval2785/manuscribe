@@ -40,6 +40,18 @@ function siteServer() {
     let rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '');
     const tampered = rel.startsWith('tampered/');
     if (tampered) rel = rel.slice('tampered/'.length);
+    // /sanskrit-only/: the site with its Sanskrit packs alone; /more/: with a pack of a language and script the app
+    // does not know of (its index only), as a pack published after this Manuscribe
+    const variant = /^(sanskrit-only|more)\//.exec(rel);
+    if (variant) {
+      rel = rel.slice(variant[0].length);
+      if (rel === 'index.json') {
+        const idx = JSON.parse(fs.readFileSync(path.join(SITE, 'index.json'), 'utf8'));
+        if (variant[1] === 'sanskrit-only') idx.packs = idx.packs.filter((pk) => (pk.script || 'sa-Deva') === 'sa-Deva');
+        else idx.packs = idx.packs.concat([{ id: 'test-later-tibetan', created: '2000-01-01T00:00:00', script: 'bo-Tibt', pipeline_version: 1, bytes: 1 }]);
+        res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(idx)); return;
+      }
+    }
     if (rel === 'contribute.json') { res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(CONTRIBUTE)); return; }
     // __dist/: ONNX Runtime Web's own dist folder, as npm has it (no runtime.json)
     const root = rel.startsWith('__dist/') ? DIST : SITE;
@@ -125,9 +137,7 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     T.check('the language model turned off in Settings is not handed to the worker', lmOff);
 
     // ---- Settings › Recognition: the newest pack in front, its parts and sizes; the older ones folded away
-    // a language whose script no pack on the site reads (the site grows: the first of these still without one)
-    const NONE = [['si', 'Sinh'], ['lo', 'Laoo'], ['or', 'Orya'], ['gu', 'Gujr'], ['bo', 'Tibt'], ['dv', 'Thaa']].find(([, sc]) => !(index.packs || []).some((p) => (p.script || 'sa-Deva').split('-')[1] === sc));
-    const panel = await page.evaluate(async (url, nOlder, none) => {
+    const panel = await page.evaluate(async (url, nOlder) => {
       ME.RecogPack.setSource(url);
       const host = ME.RecogView.settingsPanel();
       document.body.append(host);
@@ -150,41 +160,72 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       const dv = at('[data-recog="doubt"]');
       out.layout = { heads: Array.from(host.querySelectorAll('h4')).map((h) => h.textContent), aboutLast: before(dv, at('[data-recog="about-pack"]')) && before(at('[data-recog="about-pack"]'), at('[data-recog="about-doubt"]')),
         slider: !!dv && dv.type === 'range' && dv.min === '0' && dv.max === '100' && /under \d+ %/.test(at('[data-recog="doubt-value"]').textContent) };
-      // the language and script of the manuscripts: every one of ISO, Sanskrit in Devanagari first and chosen; a script
-      // no pack reads says so, and the pack comes back with Devanagari
+      // the language and script of the manuscripts: those the packs read, Sanskrit in Devanagari first and chosen
       const wl = at('[data-recog="want-lang"]'), ws = at('[data-recog="want-script"]');
-      out.want = { lang: wl.value, script: ws.value, first: wl.options[0].value + ',' + ws.options[0].value, langs: wl.options.length, scripts: ws.options.length, head: card ? card.querySelector('.recog-pack-head').textContent : '' };
-      wl.value = none[0]; wl.dispatchEvent(new Event('change'));
-      for (let k = 0; k < 50 && !host.querySelector('[data-recog="no-pack"]'); k++) await new Promise((r) => setTimeout(r, 100));
-      out.want.none = { lang: none[0], script: ws.value, none: !!host.querySelector('[data-recog="no-pack"]'), saved: ME.RecogPack.prefs().want };
+      const values = (sel) => Array.from(sel.options).map((o) => o.value);
+      out.want = { lang: wl.value, script: ws.value, first: wl.options[0].value + ',' + ws.options[0].value, langs: values(wl), scripts: values(ws),
+        offered: ME.RecogView.offeredLangs(ME.RecogView.offered()), head: card ? card.querySelector('.recog-pack-head').textContent : '' };
       // a language whose manuscripts are in its own script though CLDR gives it Latin (Classical Armenian): that script
-      // chosen, its pack listed; a language with no pack of its own (Persian): its script's pack, said to be made for
-      // another language (where the site has them)
+      // chosen, its pack listed; Hebrew: its two scripts, the square script first
       const shown = async (lang, expect) => {
         wl.value = lang; wl.dispatchEvent(new Event('change'));
         const card = () => host.querySelector('[data-recog="pack"]');
         for (let k = 0; k < 80 && !(card() && card().dataset.pack.includes(expect)); k++) await new Promise((r) => setTimeout(r, 100));
-        return { script: ws.value, pack: card() ? card().dataset.pack : null, other: !!host.querySelector('[data-recog="other-language"]') };
+        const w = host.querySelector('[data-recog="want-script"]');
+        return { script: w.value, scripts: values(w), pack: card() ? card().dataset.pack : null, other: !!host.querySelector('[data-recog="other-language"]') };
       };
       out.want.armenian = await shown('xcl', 'armn');
-      out.want.persian = await shown('fa', 'arab');
-      wl.value = 'sa'; wl.dispatchEvent(new Event('change'));
-      // (the card of the language before may still be shown: wait for one of Manuscribe's own Sanskrit packs)
-      for (let k = 0; k < 80 && !(host.querySelector('[data-recog="pack"]') && !/^adapted-/.test(host.querySelector('[data-recog="pack"]').dataset.pack)); k++) await new Promise((r) => setTimeout(r, 100));
-      out.want.back = { script: ws.value, pack: (host.querySelector('[data-recog="pack"]') || {}).dataset.pack, saved: ME.RecogPack.prefs().want };
+      out.want.hebrew = await shown('he', 'hebr');
       host.remove();
+      // a panel of its own, for the site and choice given; until its card, its note of no pack, or the site is read
+      const panelFor = async (site, want) => {
+        ME.RecogPack.setSource(site);
+        ME.RecogPack.savePrefs({ want });
+        const h = ME.RecogView.settingsPanel();
+        document.body.append(h);
+        for (let k = 0; k < 100 && !h.querySelector('[data-recog="pack"], [data-recog="no-pack"]'); k++) await new Promise((r) => setTimeout(r, 100));
+        return h;
+      };
+      // a language chosen before that no pack is made for (Persian): still offered, its script's pack shown, said to be
+      // made for another language
+      let h = await panelFor(url, 'fa-Arab');
+      out.want.persian = { lang: h.querySelector('[data-recog="want-lang"]').value, script: h.querySelector('[data-recog="want-script"]').value,
+        pack: (h.querySelector('[data-recog="pack"]') || {}).dataset.pack, other: !!h.querySelector('[data-recog="other-language"]') };
+      h.remove();
+      // a site whose packs read Sanskrit alone, Arabic chosen: Settings says no pack there reads it, and what they read
+      h = await panelFor(url + 'sanskrit-only/', 'ar-Arab');
+      const np = h.querySelector('[data-recog="no-pack"]');
+      out.want.none = { none: !!np && /reads Arabic yet/.test(np.textContent) && /read Sanskrit in Devanagari\.$/.test(np.textContent), saved: ME.RecogPack.prefs().want };
+      h.remove();
+      // a site with a pack of a language and script published since (Tibetan): offered once the site is read, and after
+      h = await panelFor(url + 'more/', 'sa-Deva');
+      for (let k = 0; k < 50 && !values(h.querySelector('[data-recog="want-lang"]')).includes('bo'); k++) await new Promise((r) => setTimeout(r, 100));
+      out.want.later = { now: values(h.querySelector('[data-recog="want-lang"]')).includes('bo'), kept: (ME.RecogPack.prefs().siteTags || []).includes('bo-Tibt') };
+      h.remove();
+      ME.RecogPack.savePrefs({ siteTags: [] });
+      // Sanskrit again, on the site itself: the newest Sanskrit pack
+      h = await panelFor(url, 'sa-Deva');
+      for (let k = 0; k < 80 && !(h.querySelector('[data-recog="pack"]') && !/^adapted-/.test(h.querySelector('[data-recog="pack"]').dataset.pack)); k++) await new Promise((r) => setTimeout(r, 100));
+      out.want.back = { script: h.querySelector('[data-recog="want-script"]').value, pack: (h.querySelector('[data-recog="pack"]') || {}).dataset.pack, saved: ME.RecogPack.prefs().want };
+      h.remove();
       // the packs for a language and script: those made for it, else those of its script; the site's packs that name
       // none read Sanskrit in Devanagari
       const idx = { latest: 'c', packs: [{ id: 'a', created: '1' }, { id: 'b', created: '2', script: 'hi-Deva' }, { id: 'c', created: '3', script: 'he-Hebr' }, { id: 'd', created: '4', script: 'sa-Deva' }] };
       const f = (w) => { const r = ME.RecogView.packsFor(idx, w); return [r.latest, (r.older || []).map((p) => p.id).join(''), r.sameLanguage].join(':'); };
       out.packsFor = [f('sa-Deva'), f('mr-Deva'), f('he-Hebr'), f('ar-Arab')].join(' ');
       return out;
-    }, url, index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length - 1, NONE);
-    T.check('Settings asks the language and script of the manuscripts, from every language and script of ISO, Sanskrit in Devanagari first and chosen; each pack says what it reads', panel.want.lang === 'sa' && panel.want.script === 'Deva' && panel.want.first === 'sa,Deva' && panel.want.langs > 600 && panel.want.scripts > 150 && /reads Sanskrit in Devanagari/.test(panel.want.head), panel.want);
+    }, url, index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length - 1);
+    const siteLangs = [...new Set(index.packs.map((p) => (p.script || 'sa-Deva').split('-')[0]))];
+    T.check('Settings asks the language and script of the manuscripts from those the packs read (' + panel.want.langs.length + ' languages), Sanskrit in Devanagari first and chosen, every language of the site\'s packs among them; each pack says what it reads',
+      panel.want.lang === 'sa' && panel.want.script === 'Deva' && panel.want.first === 'sa,Deva' && panel.want.langs.join() === panel.want.offered.join() && panel.want.langs.length < 40 && siteLangs.every((l) => panel.want.langs.includes(l))
+      && !panel.want.langs.includes('fa') && panel.want.scripts.join() === 'Deva' && /reads Sanskrit in Devanagari/.test(panel.want.head), panel.want);
     const has = (tag) => (index.packs || []).some((p) => p.script === tag);
-    if (has('xcl-Armn') && has('ar-Arab')) T.check('Classical Armenian chosen: its own script (not CLDR\'s Latin) and its pack; Persian: the Arabic script\'s pack, said to be made for another language',
-      panel.want.armenian.script === 'Armn' && /armn/.test(panel.want.armenian.pack || '') && !panel.want.armenian.other && panel.want.persian.script === 'Arab' && /arab/.test(panel.want.persian.pack || '') && panel.want.persian.other, panel.want);
-    T.check('a language whose script no pack reads (' + NONE[0] + ', ' + NONE[1] + ') says so, and is remembered; Sanskrit again brings the pack back', panel.want.none.script === NONE[1] && panel.want.none.none && panel.want.none.saved === NONE.join('-') && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
+    if (has('xcl-Armn') && has('ar-Arab')) T.check('Classical Armenian chosen: its own script (not CLDR\'s Latin) and its pack; Persian, chosen before: still offered, the Arabic script\'s pack, said to be made for another language',
+      panel.want.armenian.script === 'Armn' && panel.want.armenian.scripts.join() === 'Armn' && /armn/.test(panel.want.armenian.pack || '') && !panel.want.armenian.other
+      && panel.want.persian.lang === 'fa' && panel.want.persian.script === 'Arab' && /arab/.test(panel.want.persian.pack || '') && panel.want.persian.other, panel.want);
+    if (has('he-Hebr') && has('he-Samr')) T.check('Hebrew chosen: its two scripts, the square script first, and its pack', panel.want.hebrew.scripts.join() === 'Hebr,Samr' && panel.want.hebrew.script === 'Hebr' && /hebr/.test(panel.want.hebrew.pack || ''), panel.want.hebrew);
+    T.check('on a site whose packs read Sanskrit alone, Arabic chosen says that no pack there reads it and what they read, and is remembered; a pack of a language published since (Tibetan) is offered once the site is read; Sanskrit again brings the pack back',
+      panel.want.none.none && panel.want.none.saved === 'ar-Arab' && panel.want.later.now && panel.want.later.kept && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
     T.check('the packs for a language and script: those made for it, the newest first, else those of its script (Marathi: the Sanskrit and Hindi packs of Devanagari, newest first); none for Arabic', panel.packsFor === 'd:a:true d:ba:false c::true ::false', panel.packsFor);
     T.check('Settings shows the newest pack first, with its five parts, the runtime, segmenter and recogniser required, all installed (' + panel.total + ')',
       panel.pack === index.latest && panel.newest && panel.rows === 4 + (nLm ? 1 : 0) && panel.fixed.join() === 'runtime,segmenter,recogniser' && panel.button === 'Installed' && panel.total.includes((added.total / 1e6).toFixed(1) + ' MB'), panel);

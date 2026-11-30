@@ -1061,6 +1061,28 @@
      and the recogniser go by the script, the language model and the word spacer by the language. */
   const packTag = (entry) => (entry && RV.TAG.test(entry.script || '') ? entry.script : 'sa-Deva');
   const tagName = (tag) => { const [l, s] = String(tag).split('-'); return ME.Langs ? ME.Langs.langName(l) + ' in ' + ME.Langs.scriptName(s) : tag; };
+  /* The language-script pairs the site's packs read (its index of 30 November 2026, Manuscribe 0.14.2). Settings ›
+     Recognition offers these, not every language and script of ISO, so that its two lists hold what can be read; with
+     them, those of the packs the site listed when it was last read (a pack published since: prefs.siteTags), those of
+     the packs in this browser, and the one chosen before. A pack of a new language or script is added here when it is
+     published. A manuscript of another language in one of these scripts is still read, by its script's pack. */
+  RV.READ = ['sa-Deva', 'la-Latn', 'grc-Grek', 'cu-Cyrl', 'cu-Glag', 'ka-Geor', 'xcl-Armn', 'ar-Arab', 'he-Hebr', 'he-Samr',
+    'syr-Syrc', 'gez-Ethi', 'ml-Mlym', 'ta-Taml', 'te-Telu', 'kn-Knda', 'th-Thai', 'km-Khmr', 'my-Mymr', 'ko-Kore', 'ja-Jpan', 'lzh-Hant'];
+  RV.offered = function (extra) {
+    const prefs = Pack().prefs();
+    const all = RV.READ.concat(Array.isArray(prefs.siteTags) ? prefs.siteTags : [], extra || [], [prefs.want]);
+    return [...new Set(all.filter((t) => RV.TAG.test(t || '')))];
+  };
+  // the languages of those pairs, Sanskrit first and the others by name; the scripts of a language, its own first
+  RV.offeredLangs = (tags) => {
+    const L = ME.Langs, langs = [...new Set(tags.map((t) => t.split('-')[0]))];
+    return langs.sort((a, b) => (a === L.FIRST ? -1 : b === L.FIRST ? 1 : L.langName(a).localeCompare(L.langName(b))));
+  };
+  RV.offeredScripts = (tags, lang) => {
+    const L = ME.Langs, own = L.ownScript(lang), sc = tags.filter((t) => t.split('-')[0] === lang).map((t) => t.split('-')[1]);
+    return [...new Set(sc)].sort((a, b) => (a === own ? -1 : b === own ? 1 : L.scriptName(a).localeCompare(L.scriptName(b))));
+  };
+
   RV.packsFor = function (idx, want) {
     const [wl, ws] = String(want || 'sa-Deva').split('-');
     const all = (idx.packs || []).slice().sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')));
@@ -1174,13 +1196,16 @@
         U.el('ul', { class: 'help' }, otherPacks.map((r) => U.el('li', { 'data-pack': r.pack }, r.pack + ' · reads ' + tagName(Pack().tagOf(r.manifest)) + ' · ' + MB(r.bytes) + ' ',
           U.el('button', { class: 'btn small ghost', 'data-action': 'remove-other-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack ' + r.pack + ' (' + tagName(Pack().tagOf(r.manifest)) + ') from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(Pack().tagOf(r.manifest)); draw(); } } }, 'Remove'))))));
       const src = U.el('input', { type: 'text', value: Pack().source(), 'aria-label': 'Site of the recognition packs', 'data-recog': 'source' });
-      // the language and script of the manuscripts to read: every one of ISO, Sanskrit in Devanagari first and by default
+      // the language and script of the manuscripts to read: those the packs read (RV.offered), Sanskrit in Devanagari
+      // first and by default
       const L = ME.Langs, [l0, s0] = (RV.TAG.test(prefs.want || '') ? prefs.want : 'sa-Deva').split('-');
-      const wLang = U.el('select', { 'data-recog': 'want-lang', 'aria-label': 'Language of the manuscripts to read' }, L.langOptions());
+      let tags = RV.offered(all.map((r) => Pack().tagOf(r.manifest)));
+      const wLang = U.el('select', { 'data-recog': 'want-lang', 'aria-label': 'Language of the manuscripts to read' });
       const wScript = U.el('select', { 'data-recog': 'want-script', 'aria-label': 'Script of the manuscripts to read' });
-      const fillScripts = (keep) => { wScript.replaceChildren(...L.scriptOptions(wLang.value)); wScript.value = keep && [...wScript.options].some((o) => o.value === keep) ? keep : L.ownScript(wLang.value); };
+      const fillLangs = (keep) => { wLang.replaceChildren(...RV.offeredLangs(tags).map((c) => U.el('option', { value: c }, L.langName(c)))); wLang.value = [...wLang.options].some((o) => o.value === keep) ? keep : L.FIRST; };
+      const fillScripts = (keep) => { wScript.replaceChildren(...RV.offeredScripts(tags, wLang.value).map((c) => U.el('option', { value: c }, L.scriptName(c)))); if ([...wScript.options].some((o) => o.value === keep)) wScript.value = keep; };
       const wantTag = () => wLang.value + '-' + wScript.value;
-      wLang.value = L.langName(l0) !== l0 ? l0 : L.FIRST;
+      fillLangs(l0);
       fillScripts(s0);
       wLang.addEventListener('change', () => { fillScripts(null); Pack().savePrefs({ want: wantTag() }); draw(); });
       wScript.addEventListener('change', () => { Pack().savePrefs({ want: wantTag() }); draw(); });
@@ -1197,6 +1222,15 @@
         list.append(U.el('p', { class: 'help' }, 'Reading the site…'));
         try {
           const idx = await Pack().catalogue(url);
+          // a pack of a language or script published since this Manuscribe: offered from now on
+          const site = [...new Set((idx.packs || []).map(packTag))];
+          if (site.some((t) => !tags.includes(t))) {
+            Pack().savePrefs({ siteTags: site });
+            tags = RV.offered(all.map((r) => Pack().tagOf(r.manifest)));
+            const keepS = wScript.value;
+            fillLangs(wLang.value);
+            fillScripts(keepS);
+          }
           const want = wantTag(), mine = RV.packsFor(idx, want);
           list.innerHTML = '';
           if (!mine.latest) {
