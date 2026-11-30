@@ -125,7 +125,9 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     T.check('the language model turned off in Settings is not handed to the worker', lmOff);
 
     // ---- Settings › Recognition: the newest pack in front, its parts and sizes; the older ones folded away
-    const panel = await page.evaluate(async (url, nOlder) => {
+    // a language whose script no pack on the site reads (the site grows: the first of these still without one)
+    const NONE = [['si', 'Sinh'], ['lo', 'Laoo'], ['or', 'Orya'], ['gu', 'Gujr'], ['bo', 'Tibt'], ['dv', 'Thaa']].find(([, sc]) => !(index.packs || []).some((p) => (p.script || 'sa-Deva').split('-')[1] === sc));
+    const panel = await page.evaluate(async (url, nOlder, none) => {
       ME.RecogPack.setSource(url);
       const host = ME.RecogView.settingsPanel();
       document.body.append(host);
@@ -152,10 +154,9 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       // no pack reads says so, and the pack comes back with Devanagari
       const wl = at('[data-recog="want-lang"]'), ws = at('[data-recog="want-script"]');
       out.want = { lang: wl.value, script: ws.value, first: wl.options[0].value + ',' + ws.options[0].value, langs: wl.options.length, scripts: ws.options.length, head: card ? card.querySelector('.recog-pack-head').textContent : '' };
-      // (Tamil: the site has packs for Hebrew and Arabic now, none yet for Tamil)
-      wl.value = 'ta'; wl.dispatchEvent(new Event('change'));
+      wl.value = none[0]; wl.dispatchEvent(new Event('change'));
       for (let k = 0; k < 50 && !host.querySelector('[data-recog="no-pack"]'); k++) await new Promise((r) => setTimeout(r, 100));
-      out.want.tamil = { script: ws.value, none: !!host.querySelector('[data-recog="no-pack"]'), saved: ME.RecogPack.prefs().want };
+      out.want.none = { lang: none[0], script: ws.value, none: !!host.querySelector('[data-recog="no-pack"]'), saved: ME.RecogPack.prefs().want };
       // a language whose manuscripts are in its own script though CLDR gives it Latin (Classical Armenian): that script
       // chosen, its pack listed; a language with no pack of its own (Persian): its script's pack, said to be made for
       // another language (where the site has them)
@@ -178,12 +179,12 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       const f = (w) => { const r = ME.RecogView.packsFor(idx, w); return [r.latest, (r.older || []).map((p) => p.id).join(''), r.sameLanguage].join(':'); };
       out.packsFor = [f('sa-Deva'), f('mr-Deva'), f('he-Hebr'), f('ar-Arab')].join(' ');
       return out;
-    }, url, index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length - 1);
+    }, url, index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length - 1, NONE);
     T.check('Settings asks the language and script of the manuscripts, from every language and script of ISO, Sanskrit in Devanagari first and chosen; each pack says what it reads', panel.want.lang === 'sa' && panel.want.script === 'Deva' && panel.want.first === 'sa,Deva' && panel.want.langs > 600 && panel.want.scripts > 150 && /reads Sanskrit in Devanagari/.test(panel.want.head), panel.want);
     const has = (tag) => (index.packs || []).some((p) => p.script === tag);
     if (has('xcl-Armn') && has('ar-Arab')) T.check('Classical Armenian chosen: its own script (not CLDR\'s Latin) and its pack; Persian: the Arabic script\'s pack, said to be made for another language',
       panel.want.armenian.script === 'Armn' && /armn/.test(panel.want.armenian.pack || '') && !panel.want.armenian.other && panel.want.persian.script === 'Arab' && /arab/.test(panel.want.persian.pack || '') && panel.want.persian.other, panel.want);
-    T.check('a language whose script no pack reads (Tamil) says so, and is remembered; Sanskrit again brings the pack back', panel.want.tamil.script === 'Taml' && panel.want.tamil.none && panel.want.tamil.saved === 'ta-Taml' && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
+    T.check('a language whose script no pack reads (' + NONE[0] + ', ' + NONE[1] + ') says so, and is remembered; Sanskrit again brings the pack back', panel.want.none.script === NONE[1] && panel.want.none.none && panel.want.none.saved === NONE.join('-') && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
     T.check('the packs for a language and script: those made for it, the newest first, else those of its script (Marathi: the Sanskrit and Hindi packs of Devanagari, newest first); none for Arabic', panel.packsFor === 'd:a:true d:ba:false c::true ::false', panel.packsFor);
     T.check('Settings shows the newest pack first, with its five parts, the runtime, segmenter and recogniser required, all installed (' + panel.total + ')',
       panel.pack === index.latest && panel.newest && panel.rows === 4 + (nLm ? 1 : 0) && panel.fixed.join() === 'runtime,segmenter,recogniser' && panel.button === 'Installed' && panel.total.includes((added.total / 1e6).toFixed(1) + ' MB'), panel);

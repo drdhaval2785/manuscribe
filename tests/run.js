@@ -18,6 +18,10 @@ const files = fs.readdirSync(__dirname).filter((f) => /^t-.*\.js$/.test(f))
 const left = want.length || all ? [] : OCCASIONAL.filter((f) => fs.existsSync(path.join(__dirname, f)));
 if (left.length) console.log('(Left out, as surveys to run now and then: ' + left.join(', ') + '. Run them with --all, or by name.)');
 const LIMIT = (+process.env.MANUSCRIBE_TEST_LIMIT || 300) * 1000;
+// files that take longer by nature, a limit of their own (seconds): t-recog-adapted reads every adapted pack's
+// fixtures, which grow with each script covered (sixteen packs, about 7.5 minutes on 2026-11-30)
+const LONGER = { 't-recog-adapted.js': 1200 };
+const limitOf = (f) => Math.max(LIMIT, (LONGER[f] || 0) * 1000);
 const total = { pass: 0, fail: 0, skip: 0 };
 const failed = [];
 const stamp = () => new Date().toTimeString().slice(0, 8);
@@ -52,10 +56,10 @@ function runOne(f, k) {
       console.log('    … ' + f + ' still running, ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + mine.pass + ' passed, ' + mine.fail + ' failed so far; last: ' + (last || '(nothing yet)'));
     }, 20000);
     const limit = setTimeout(() => {
-      console.log('  FAIL timed out after ' + LIMIT / 1000 + ' s; the last line was: ' + (last || '(nothing)'));
+      console.log('  FAIL timed out after ' + limitOf(f) / 1000 + ' s; the last line was: ' + (last || '(nothing)'));
       total.fail++; mine.fail++;
       child.kill('SIGKILL');
-    }, LIMIT);
+    }, limitOf(f));
     child.on('exit', (code) => {
       clearInterval(beat); clearTimeout(limit); clearTimeout(crashed);
       if (buf.trim()) onData('\n');
