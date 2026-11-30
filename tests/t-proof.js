@@ -175,9 +175,15 @@ const { LANGS, make, buildInPage } = require('./languages');
       const wantA = 'proofread to level 2 of 4 (Second reading: punctuation, numbers, line and folio breaks) on all ' + nA + ' folio sides';
       const wantB = 'proofread to level 1 of 4 (First reading: the letters against the scan) on 1 of ' + nB + ' folio sides; ' + (nB - 1) + (nB - 1 === 1 ? ' folio side' : ' folio sides') + ' not yet, ' + (nB - 1 === 1 ? 'text from OCR' : '1 of them text from OCR');
       const wantC = 'text from OCR, not yet proofread, on all ' + nC + ' folio sides';
-      return { rows, want: [wantA, wantB, wantC], print: print.includes(wantA) && print.includes(wantC), reader: reader.includes('<small>' + wantB + '</small>'), none: Model.proofSentence(Model.newProject({})) };
+      // a witness of one folio side: "its one folio side", not "all 1 folio side"
+      const one = Model.newProject({ layoutType: 'linear', lines: { main: 1 } });
+      one.pages = { '1r': { boxes: { main: ['श्रीसर्वज्ञाय नमः'] }, level: 'ocr' } };
+      const oneOcr = Model.proofSentence(one);
+      one.pages['1r'].level = 'proof1';
+      return { rows, want: [wantA, wantB, wantC], print: print.includes(wantA) && print.includes(wantC), reader: reader.includes('<small>' + wantB + '</small>'), none: Model.proofSentence(Model.newProject({})), one: [oneOcr, Model.proofSentence(one)] };
     });
     T.check('an edition’s conspectus says how far each witness is proofread, or that it is from OCR and not yet read, in the print page and the reader; nothing when no state is given', JSON.stringify(ed.rows) === JSON.stringify(ed.want) && ed.print && ed.reader && ed.none === '', ed);
+    T.check('a witness of one folio side is said to be so on “its one folio side”', ed.one[0] === 'text from OCR, not yet proofread, on its one folio side' && /^proofread to level 1 of \d \(First reading[^)]*\) on its one folio side$/.test(ed.one[1]), ed.one);
     T.done(page);
   } finally { await browser.close(); }
 })().catch(crashed);

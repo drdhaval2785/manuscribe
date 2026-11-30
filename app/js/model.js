@@ -291,10 +291,12 @@
     const { levels, counts, total, ocr } = Model.proofSummary(p);
     if (!total) return '';
     const sides = (c) => c + (c === 1 ? ' folio side' : ' folio sides');
-    if (counts[0] === total) return ocr ? 'text from OCR, not yet proofread, on ' + (ocr === total ? 'all ' + sides(total) : ocr + ' of ' + sides(total)) : '';
+    // every side of a witness: "all 143 folio sides", or of a witness of one side "its one folio side" (not "all 1")
+    const all = (c) => (c === 1 ? 'its one folio side' : 'all ' + sides(c));
+    if (counts[0] === total) return ocr ? 'text from OCR, not yet proofread, on ' + (ocr === total ? all(total) : ocr + ' of ' + sides(total)) : '';
     const at = (n) => 'level ' + n + ' of ' + levels.length + (levels[n - 1] ? ' (' + levels[n - 1] + ')' : '');
     const done = counts.map((c, n) => [n, c]).filter(([n, c]) => n > 0 && c > 0).reverse();
-    if (done.length === 1 && !counts[0]) return 'proofread to ' + at(done[0][0]) + ' on all ' + sides(total);
+    if (done.length === 1 && !counts[0]) return 'proofread to ' + at(done[0][0]) + ' on ' + all(total);
     const rest = counts[0] ? '; ' + sides(counts[0]) + ' not yet' + (ocr === counts[0] ? ', text from OCR' : ocr ? ', ' + ocr + ' of them text from OCR' : '') : '';
     return 'proofread to ' + done.map(([n, c], i) => (i ? 'level ' + n : at(n)) + ' on ' + (i ? sides(c) : c + ' of ' + sides(total))).join(', ') + rest;
   };
