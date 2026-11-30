@@ -1288,7 +1288,8 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   4.0, published as a preview), converted from kraken to ONNX, its accents and breathings as written. It finds and
   orders a page's lines as the Latin pack does (Manuscribe's segmenter, a codex's reading order, a side drawn 2,400 px
   high). On EPARCHOS's pages, hands of about 1500–1530 that it never learned from, about 35 % of the letters are read
-  wrong, on whole pages as on their true lines: hands later than its centuries need another recogniser.
+  wrong, on whole pages as on their true lines; on the Stavronikita monastery's manuscript 53, 26 % on its true lines:
+  hands later than its centuries need another recogniser.
 - **Arabic, Hebrew, Syriac and five other scripts, with one recogniser.** PP-OCRv6 (small) for kraken, by Benjamin
   Kiessling (ALMAnaCH, Inria Paris; Apache-2.0), reads 44 languages in 10 scripts, handwritten and printed. Converted
   from kraken to ONNX, it is kept once on Manuscribe's site for eight packs: Arabic script (`ar-Arab`, also offered for
