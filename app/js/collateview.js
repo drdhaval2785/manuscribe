@@ -1035,7 +1035,11 @@
         const c = text.proposal ? text.proposal.count : null;
         if (c) bits.push(c.words + ' words · ' + c.differ + ' differ: ' + c.majority + ' by majority' + (c.plurality ? ', ' + c.plurality + ' by most votes' : '') + ', ' + c.trust + ' by your trust order' + (c.chosen ? ', ' + c.chosen + ' chosen by you' : '') + (c.decided ? ' · ' + c.decided + ' decision(s)' : '') + (c.review ? ' · ' + c.review + ' to review' : ''));
         if (text.proposal && text.proposal.orphaned.length) bits.push(text.proposal.orphaned.length + ' choice(s) no longer fit a word');
-      } else bits.push(state.count + ' of ' + table.ncols + ' columns differ');
+      } else {
+        // the count is kept by the letters' table when it is drawn; the apparatus may be opened without it
+        if (state.count === undefined) state.count = Collate.variantColumns(table, Collate.grid(table)).reduce((a, b) => a + b, 0);
+        bits.push(state.count + ' of ' + table.ncols + ' columns differ');
+      }
       if (table.ops.length) bits.push(table.ops.length + ' correction(s)');
       if (table.checked) {
         const acc = E.againstCorrections(table);

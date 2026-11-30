@@ -62,6 +62,11 @@ const { launch, sleep, checks, crashed } = require('./h');
   // the letter view at Full
   await page.evaluate(() => { ME.Features.save({ level: 'full' }); ME.CollateView.open(window.ed, window.list, 'main', 'm1', () => {}); });
   await sleep(900);
+  // the apparatus straight from the text, the letters never opened: how many columns differ, counted
+  await page.evaluate(() => document.querySelector('.modal [data-action="apparatus"]').click());
+  await sleep(600);
+  const appCount = await page.evaluate(() => document.querySelector('.cv-count').textContent);
+  T.check('the Apparatus tab, opened from the text, says how many columns differ (not “undefined”)', /^\d+ of \d+ columns differ/.test(appCount), appCount);
   await page.evaluate(() => document.querySelector('[data-action="letters"]').click());
   await sleep(800);
   const groups = await page.evaluate(() => [...document.querySelectorAll('.cv-tgroup .cv-tlabel')].map((x) => x.textContent));
