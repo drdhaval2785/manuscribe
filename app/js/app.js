@@ -885,6 +885,8 @@
     screenFonts(folioText());
     if (PdfView.doc) App.pdfShown = PdfView.show(e, g.leaf);
     Editor.render(App.project, e, App.pageSizes[e.pdfPage] || (App.project.pdf && App.project.pdf.size));
+    // the side's state in the status bar too: recognition marks a side OCR and then draws it again
+    fillProofSelect();
     App.refreshHint(g, e);
     // once a folio side is calibrated, Calibrate is in the Folio tab; on a phone it stays at the scan's corner
     $('btn-calibrate').hidden = !!g.calibrated && !(g.regions && g.regions.from === 'recognition') && !!PdfView.doc && !(ME.Narrow && ME.Narrow.on());

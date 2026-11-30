@@ -430,13 +430,14 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       const i = Object.keys(pg.proposed.main).map(Number).find((k) => pg.proposed.main[k].cut);
       const line = ME.Model.lineRect(p, e, 'main', i), box = pg.regions && pg.regions.boxes.main;
       const shown = (id) => { const b = document.getElementById(id); return !!b && !b.hidden && getComputedStyle(b).display !== 'none'; };
-      return { level: ME.Model.levelOf(p, e.label), from: pg.regions && pg.regions.from, calibrated: g.calibrated, line, box,
+      return { level: ME.Model.levelOf(p, e.label), shownLevel: document.getElementById('sel-proof').value, from: pg.regions && pg.regions.from, calibrated: g.calibrated, line, box,
         inside: !!line && !!box && line[0] >= box[0] - 1e-6 && line[1] >= box[1] - 1e-6 && line[0] + line[2] <= box[0] + box[2] + 1e-6 && line[1] + line[3] <= box[1] + box[3] + 1e-6,
         toolbar: shown('btn-recognise'), calibrateClass: document.getElementById('btn-calibrate').className, calibrateShown: shown('btn-calibrate'),
         segmenter: ME.RecogView.sideForSegmenter(p, e).why };
     });
     T.check('a side read is marked “OCR: recognised, not yet read”, given its blocks from the rows found (no calibrating), and the guide follows each line\'s own outline, inside its block',
       read.level === 'ocr' && read.from === 'recognition' && read.calibrated && read.inside, read);
+    T.check('the status bar says at once that the side read is from OCR, not yet read', read.shownLevel === 'ocr', read.shownLevel);
     // ---- the letters the model was unsure of, marked in the proposed lines
     const doubt = await page.evaluate(() => {
       const p = ME.App.project, e = ME.App.entries[ME.App.idx], pg = p.pages[e.label], H = ME.HTR;
