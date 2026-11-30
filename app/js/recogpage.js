@@ -7,17 +7,24 @@
    run(page, layout, nets, pack, opts) -> {boxes: {box: [{baseline, outline, text, conf, spaced}]}, lines, times}
      page    {data, width, height, channels}: the side's pixels as read (grey, RGB or RGBA)
      layout  'linear' | 'tripatha' | 'panchapatha' (Manuscribe's own names are mapped by layoutOf)
-     nets    {segment(x, h, W) -> Promise<Float32Array of 3 x h x W>,
-              recognise(x, h, w) -> Promise<{data: Float32Array, T, C}, or {data, dims} as ONNX Runtime gives it>,
+     nets    {segment(x, h, W) -> Promise<Float32Array of 3 x h x W>, Manuscribe's own segmenter;
+              boxes(x, S) -> Promise<Float32Array of n x 5>, a detector's boxes (a pack's segmenter of `kind`
+              rtmdet-lines: x the page as RecogCols.detectorInput makes it, 3 x S x S),
+              recognise(x, h, w, channels) -> Promise<{data: Float32Array, T, C}, or {data, dims} as ONNX Runtime
+              gives it>,
               space(ids: BigInt64Array, n) -> Promise<Float32Array of n logits>, only when spacing: the spacer
               as recogspace.js takes it, a window at a time (RecogSpace.ortNetwork); or spaceBatch([ids]) ->
               Promise<[logits]>, its windows run together (RecogSpace.ortBatchNetwork: for a spacer exported at a
               fixed length, where a window costs the whole length however few its letters)}
      pack    {P: pipeline.json, chars: the recogniser's characters, S: spacer.json, threshold: the spacer's,
               lm: the language model as RecogLM.mix gives it, or null: lines are then read with it (RecogLM.decode),
-              recipe, how: an adapted recogniser's `prepare` and `decode` (its manifest: msocr/adapt.py), or none}
+              recipe, how: an adapted recogniser's `prepare` and `decode` (its manifest: msocr/adapt.py), or none,
+              seg: an adapted segmenter's {kind, prepare}, or none (Manuscribe's own)}
      opts    {space: put in word spaces, progress(stage, k, n), untold: the lines segmented and the blocks they fall
               into found, the layout not given, and nothing read -> {untold: {box: rows}, lines, size, times}}
+   A pack whose segmenter is a detector (seg.kind rtmdet-lines) finds the side's lines as boxes, puts them in reading
+   order (RecogCols: NDL's), and gives them as one block, "main", whatever the layout: a column is a row whose
+   baseline runs down it (`vertical`), cut with its own band (`band`); opts.untold finds nothing there.
    `text` is the row as read, `conf` the mean probability of its letters (0-1); `raw`, only where the row was read
    with the language model and that changed it, the recogniser's own reading, letter by letter (greedy, unspaced);
    `spaced` the row with word spaces:
@@ -61,6 +68,42 @@
     let t = t0;
     const lap = (k) => { const n = Date.now(); times[k] = n - t; t = n; };
     const { width: w, height: h, channels: ch } = page;
+    const lmOn = pack.lm && !(pack.how && pack.how.kind === 'parseq');      // the beam search reads CTC output only
+    const read = async (baseline, outline, band) => {
+      const xi = RD.input(RD.cut(page.data, w, h, ch, baseline, outline, P, band), P, pack.recipe);
+      const y = RD.toTC(await nets.recognise(xi.data, xi.height, xi.width, xi.channels), pack.how);
+      const r = lmOn ? ME.RecogLM.decode(y.data, y.T, y.C, chars, pack.lm, P.lm) : RD.decode(y.data, y.T, y.C, chars, pack.how);
+      const row = { baseline, outline, text: r.text, conf: r.conf / 100, letters: r.letters, pcts: r.pcts };
+      // the recogniser's own reading, letter by letter, where the language model read the row otherwise
+      if (lmOn) { const g = RD.decode(y.data, y.T, y.C, chars, pack.how).text; if (g !== r.text) row.raw = g; }
+      return row;
+    };
+
+    // a detector: the lines as boxes, in reading order, one block
+    if (pack.seg && pack.seg.kind === 'rtmdet-lines') {
+      const C = ME.RecogCols, prep = pack.seg.prepare;
+      say('segment', 0, 1);
+      const { x, m } = C.detectorInput(page, prep);
+      const dets = await nets.boxes(x, prep.size);
+      lap('segment');
+      const found = C.found(dets, m, prep);
+      const lines = C.order(found).map((b) => C.line(b, w, h)).filter(Boolean);
+      lap('rows');
+      if (opts.untold) { times.total = Date.now() - t0; say('done', 1, 1); return { untold: {}, lines: found.length, size: [w, h], times }; }
+      const main = [];
+      for (let k = 0; k < lines.length; k++) {
+        say('read', k, lines.length);
+        const l = lines[k], row = await read(l.baseline, l.outline, l.band);
+        row.band = l.band;
+        row.vertical = l.vertical;
+        main.push(row);
+      }
+      lap('read');
+      times.total = Date.now() - t0;
+      say('done', 1, 1);
+      return { boxes: lines.length ? { main } : {}, lines: found.length, size: [w, h], times };
+    }
+
     const g = ch === 1 ? page.data : R.grey(page.data, w, h, ch);
 
     // the segmenter: the page in grey, ink high, at the segmenter's height, padded to a multiple of pad_to
@@ -93,13 +136,7 @@
       boxes[box] = [];
       for (const [baseline, outline] of rows[box]) {
         say('read', done, n);
-        const xi = RD.input(RD.cut(page.data, w, h, ch, baseline, outline, P), P, pack.recipe);
-        const y = RD.toTC(await nets.recognise(xi.data, xi.height, xi.width), pack.how);
-        const r = pack.lm ? ME.RecogLM.decode(y.data, y.T, y.C, chars, pack.lm, P.lm) : RD.decode(y.data, y.T, y.C, chars, pack.how);
-        const row = { baseline, outline, text: r.text, conf: r.conf / 100, letters: r.letters, pcts: r.pcts };
-        // the recogniser's own reading, letter by letter, where the language model read the row otherwise
-        if (pack.lm) { const g = RD.decode(y.data, y.T, y.C, chars, pack.how).text; if (g !== r.text) row.raw = g; }
-        boxes[box].push(row);
+        boxes[box].push(await read(baseline, outline));
         done++;
       }
     }

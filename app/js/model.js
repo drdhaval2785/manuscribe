@@ -287,6 +287,25 @@
 
   Model.pageLayout = (project, label) => (project.pages[label] && project.pages[label].layout) || project.layout.type;
 
+  /* The way a manuscript's lines run, named as CSS names writing modes: across, one row under another
+     ('horizontal-tb'), or down, in columns from right to left ('vertical-rl': Chinese, Japanese, Korean) or from left
+     to right ('vertical-lr': Mongolian, Manchu, ʼPhags-pa). project.layout.direction where the editor chose one, else
+     the way the manuscript's script (meta.script, as ja-Jpan) is written. The typing area keeps one line to a row; the
+     scan's guide, the line strips of a block and the calibration's line divisions follow the direction. */
+  Model.DIRECTIONS = ['horizontal-tb', 'vertical-rl', 'vertical-lr'];
+  const COLUMNS_RL = new Set(['Hani', 'Hans', 'Hant', 'Jpan', 'Hira', 'Kana', 'Hrkt', 'Kore', 'Hang', 'Bopo', 'Nshu', 'Tang', 'Kits', 'Kitl']);
+  const COLUMNS_LR = new Set(['Mong', 'Phag']);
+  Model.scriptDirection = function (tag) {
+    const t = String(tag || ''), m = t.match(/^[a-zA-Z]{2,3}-([A-Z][a-z]{3})\b/);
+    const sc = m ? m[1] : (ME.Langs && /^[a-z]{2,3}$/.test(t) ? ME.Langs.ownScript(t) : '');
+    return COLUMNS_RL.has(sc) ? 'vertical-rl' : COLUMNS_LR.has(sc) ? 'vertical-lr' : 'horizontal-tb';
+  };
+  Model.direction = function (project) {
+    const d = project && project.layout && project.layout.direction;
+    return Model.DIRECTIONS.includes(d) ? d : Model.scriptDirection(project && project.meta && project.meta.script);
+  };
+  Model.vertical = (project) => Model.direction(project) !== 'horizontal-tb';
+
   Model.lineCount = function (project, label, box) {
     const pg = project.pages[label];
     const b = box === 'gloss' ? 'main' : box;
@@ -405,7 +424,9 @@
   // Page-normalised rectangle of line `i` of `box`, for the reading guide on the PDF.
   /* Where line i of a block is on the page, [x, y, w, h] page-normalised; null where nothing is known of the page.
      Before the blocks are drawn, a guess: the standard block inside the leaf (the leaf is found on the scan when a
-     transcription is made); the rect then carries guessed: true, and the guide on the scan shows it fainter. */
+     transcription is made); the rect then carries guessed: true, and the guide on the scan shows it fainter. A column
+     (a manuscript whose lines run down, Model.direction, or a line recognition found as a column) carries vertical:
+     true: the guide is padded beside it and follows the letter down it. */
   Model.lineRect = function (project, entry, box, i) {
     // a line recognition found: its own outline, as it lies on the page (the render it was found on says where)
     const pg = project.pages[entry.label];
@@ -413,7 +434,9 @@
     if (cut && cut.r && cut.r.vw && cut.r.vh && !cut.r.rotation && cut.o && cut.o.length > 2) {
       const xs = cut.o.map((q) => q[0]), ys = cut.o.map((q) => q[1]), R = cut.r.rect;
       const x0 = Math.min(...xs), y0 = Math.min(...ys);
-      return [R[0] + x0 / cut.r.vw, R[1] + y0 / cut.r.vh, (Math.max(...xs) - x0) / cut.r.vw, (Math.max(...ys) - y0) / cut.r.vh];
+      const out = [R[0] + x0 / cut.r.vw, R[1] + y0 / cut.r.vh, (Math.max(...xs) - x0) / cut.r.vw, (Math.max(...ys) - y0) / cut.r.vh];
+      if (cut.v) out.vertical = true;
+      return out;
     }
     const reg = Model.regions(project, entry);
     if (!reg || !reg.leaf) return null;
@@ -429,11 +452,19 @@
       guessed = true;
     }
     const n = Model.lineCount(project, entry.label, box);
-    const out = Model._lineOf(type, box, r, n, i);
+    const out = Model._lineOf(type, box, r, n, i, Model.direction(project));
     if (guessed) out.guessed = true;
     return out;
   };
-  Model._lineOf = function (type, box, r, n, i) {
+  // line i of n in the block r: a row, top to bottom; or a column, from the right (vertical-rl) or the left
+  // (vertical-lr), an interlinear gloss to the right of its line, where a gloss to a column is written
+  Model._lineOf = function (type, box, r, n, i, dir) {
+    if (dir === 'vertical-rl' || dir === 'vertical-lr') {
+      const col = r[2] / n, x = r[0] + (dir === 'vertical-rl' ? n - 1 - i : i) * col;
+      const out = type !== 'interlinear' ? [x, r[1], col, r[3]] : box === 'gloss' ? [x + col * 0.58, r[1], col * 0.42, r[3]] : [x, r[1], col * 0.62, r[3]];
+      out.vertical = true;
+      return out;
+    }
     if (type === 'interlinear') {
       const row = r[3] / n;
       return box === 'gloss' ? [r[0], r[1] + i * row, r[2], row * 0.42] : [r[0], r[1] + i * row + row * 0.38, r[2], row * 0.62];

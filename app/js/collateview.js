@@ -815,14 +815,20 @@
     const rect = ME.Model.lineRect(p, entry, src.box, src.line);
     const regions = ME.Model.regions(p, entry);
     const leaf = (regions && regions.leaf) || ME.Model.defaultLeaf(entry);
-    const area = rect ? [Math.max(0, rect[0] - 0.015), Math.max(0, rect[1] - rect[3] * 1.2), Math.min(1, rect[2] + 0.03), rect[3] * 3.4] : leaf;
-    const sw = area[2] * page.width, sh = Math.min(area[3], 1 - area[1]) * page.height;
+    // a column (rect.vertical): the column and one on either side, turned a quarter anticlockwise so that it reads
+    // from left to right, as its text does in the typing area
+    const turn = !!(rect && rect.vertical);
+    const area = !rect ? leaf : turn
+      ? [Math.max(0, rect[0] - rect[2] * 1.2), Math.max(0, rect[1] - 0.015), rect[2] * 3.4, Math.min(1, rect[3] + 0.03)]
+      : [Math.max(0, rect[0] - 0.015), Math.max(0, rect[1] - rect[3] * 1.2), Math.min(1, rect[2] + 0.03), rect[3] * 3.4];
+    const sw = (turn ? Math.min(area[2], 1 - area[0]) : area[2]) * page.width, sh = Math.min(area[3], 1 - area[1]) * page.height;
     const width = Math.max(320, host.clientWidth || 900);
-    const canvas = U.el('canvas', { class: 'cv-scan', width: Math.round(width), height: Math.round((width * sh) / sw) });
+    const canvas = U.el('canvas', { class: 'cv-scan', width: Math.round(width), height: Math.round(turn ? (width * sw) / sh : (width * sh) / sw) });
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(page, area[0] * page.width, area[1] * page.height, sw, sh, 0, 0, canvas.width, canvas.height);
+    const k = turn ? canvas.width / sh : canvas.width / sw;
+    if (turn) { ctx.translate(0, canvas.height); ctx.rotate(-Math.PI / 2); }
+    ctx.drawImage(page, area[0] * page.width, area[1] * page.height, sw, sh, 0, 0, sw * k, sh * k);
     if (rect) {
-      const k = canvas.width / sw;
       ctx.fillStyle = 'rgba(255, 196, 0, .22)';
       ctx.fillRect((rect[0] * page.width - area[0] * page.width) * k, (rect[1] * page.height - area[1] * page.height) * k, rect[2] * page.width * k, rect[3] * page.height * k);
     }

@@ -12,17 +12,26 @@
                                         along the baseline, its direction taken over `smooth` px either side; row v is
                                         that point moved v - above + 0.5 px along the normal; each pixel read from the
                                         page by bilinear interpolation (white outside), rounded half to even
-   cut(page, w, h, ch, baseline, outline, P)   the row's line image (P: pipeline.json)
-   input(crop, P, recipe)               -> {data: Float32Array, width, height}: grey, scaled to the recogniser's
-                                        height (PIL's bilinear), ink high (1 - grey / 255 in float32); an adapted
-                                        model's recipe (its manifest's `prepare`: msocr/adapt.py) gives its own
-                                        height and stride, and `pad` px of white (0) on each side
+   cut(page, w, h, ch, baseline, outline, P, band)   the row's line image (P: pipeline.json); its band [above,
+                                        below] measured from the outline (bandOf), or given (a line found as a box,
+                                        RecogCols.line: a column's outline lies beside its baseline, not above it)
+   input(crop, P, recipe)               -> {data: Float32Array, width, height, channels}: grey, scaled to the
+                                        recogniser's height (PIL's bilinear), ink high (1 - grey / 255 in float32); an
+                                        adapted model's recipe (its manifest's `prepare`: msocr/adapt.py) gives its own
+                                        height and stride, and `pad` px of white (0) on each side; or, with `channels`
+                                        (BGR, RGB), the line in colour resized to `width` x `height` whatever its
+                                        proportions (the filter `resize`), each value v / 255, or 2 (v / 255 - 0.5)
+                                        where `scale` is pm1, three planes (NDL's PARSeq: msocr reference's
+                                        recogniser_input)
+   image(crop, recipe)                  a colour recipe's line resized: [R, G, B] planes of width x height
    toTC(y, how)                         a recogniser's output as {data, T, C}: Manuscribe's own give (1, T, C);
                                         kraken's (1, C, 1, T) (`how.layout` NC1T: the manifest's `decode`)
    decode(logits, T, C, chars, how)     greedy CTC: the best class of every column, repeats and blanks (class 0, or
                                         `how.blank`) dropped -> {text, conf}: conf the mean probability of the classes
                                         kept, in %; letters that come decomposed (`how.normal` NFD) are composed (NFC),
-                                        a composed letter given the least probability of its parts
+                                        a composed letter given the least probability of its parts; an attention
+                                        decoder's output (`how.kind` parseq): the best class of each step up to the
+                                        first end (class 0), each a letter (class k + 1 is chars[k])
    The page is the page's pixels as read (grey, RGB or RGBA: `ch` values a pixel), not the grey page: the reference
    cuts the colour page and turns the line image grey afterwards. */
 (window.ME.recogModule = window.ME.recogModule || function (f) { (window.ME.recogSources = window.ME.recogSources || []).push(f); f(window.ME); })(function (ME) {
@@ -118,20 +127,34 @@
     return [above, below];
   }
 
-  function cut(page, w, h, ch, baseline, outline, P) {
-    const [above, below] = bandOf(baseline, outline);
+  function cut(page, w, h, ch, baseline, outline, P, band) {
+    const [above, below] = band || bandOf(baseline, outline);
     return cutLine(page, w, h, ch, baseline, above, below, P.cutter.smooth);
+  }
+
+  function image(crop, r) {
+    const R = ME.RecogImage;
+    return R.channels(crop.data, crop.width, crop.height, crop.channels, 3).map((p) => R.resize(p, crop.width, crop.height, r.width, r.height, r.resize || 'bilinear'));
   }
 
   function input(crop, P, recipe) {
     const R = ME.RecogImage, r = recipe || {};
+    if (r.channels === 'BGR' || r.channels === 'RGB') {
+      const planes = image(crop, r), n = r.width * r.height, data = new Float32Array(3 * n);
+      const order = r.channels === 'BGR' ? [2, 1, 0] : [0, 1, 2], pm1 = r.scale === 'pm1';
+      for (let c = 0; c < 3; c++) {
+        const p = planes[order[c]];
+        for (let i = 0; i < n; i++) data[c * n + i] = Math.fround(pm1 ? 2.0 * (p[i] / 255.0 - 0.5) : p[i] / 255.0);
+      }
+      return { data, width: r.width, height: r.height, channels: 3 };
+    }
     const g = crop.channels === 1 ? crop.data : R.grey(crop.data, crop.width, crop.height, crop.channels);
     const [rw, rh] = R.recogniserSize(crop.width, crop.height, r.height || P.recogniser.height, r.stride || P.recogniser.stride);
     const small = R.resize(g, crop.width, crop.height, rw, rh);
     const pad = r.pad || 0, W = rw + 2 * pad;
     const data = new Float32Array(W * rh);          // the padding white: 0 once the ink is high
     for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) data[y * W + pad + x] = Math.fround(1 - Math.fround(small[y * rw + x] / 255));
-    return { data, width: W, height: rh };
+    return { data, width: W, height: rh, channels: 1 };
   }
 
   // y: {data, dims} as ONNX Runtime gives it, or {data, T, C} already
@@ -171,6 +194,7 @@
   // for each UTF-16 unit of the letter ('0': under 0.1 ... '9': 0.9 and over), so that letters[k] goes with text[k],
   // pcts: the same in whole per cent, two digits for each unit ('00' ... '99', 99 also for 100 %), pcts[2k, 2k+2] with text[k]}
   function decode(logits, T, C, chars, how) {
+    if (how && how.kind === 'parseq') return decodeSteps(logits, T, C, chars);
     const blank = (how && how.blank) || 0;
     let text = '', sum = 0, kept = 0, prev = blank, letters = '', pcts = '';
     for (let t = 0; t < T; t++) {
@@ -193,5 +217,25 @@
     return how && how.normal === 'NFD' ? compose(r) : r;
   }
 
-  ME.RecogRead = { bandOf, cutLine, cut, input, toTC, decode, compose, pairwise };
+  // an attention decoder's steps: a letter a step, up to the first end (class 0)
+  function decodeSteps(logits, T, C, chars) {
+    let text = '', sum = 0, kept = 0, letters = '', pcts = '';
+    for (let t = 0; t < T; t++) {
+      const o = t * C;
+      let best = 0;
+      for (let c = 1; c < C; c++) if (logits[o + c] > logits[o + best]) best = c;
+      if (best === 0) break;
+      let z = 0;
+      for (let c = 0; c < C; c++) z += Math.exp(logits[o + c] - logits[o + best]);
+      const ch = chars[best - 1];
+      text += ch;
+      sum += 1 / z;
+      kept++;
+      letters += String(Math.min(9, Math.floor(10 / z))).repeat(ch.length);
+      pcts += String(Math.min(99, Math.floor(100 / z))).padStart(2, '0').repeat(ch.length);
+    }
+    return { text, conf: 100 * (kept ? sum / kept : 0), letters, pcts };
+  }
+
+  ME.RecogRead = { bandOf, cutLine, cut, image, input, toTC, decode, compose, pairwise };
 });

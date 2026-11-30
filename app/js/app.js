@@ -708,9 +708,10 @@
       for (let i = 0, n = Model.lineCount(p, e.label, box); i < n; i++) {
         const r = Model.lineRect(p, e, box, i);
         if (!r) continue;
-        const padY = r[3] * 0.25, padX = r[2] * 0.02;
+        // (a column: its band beside it, and the nearest across)
+        const padY = r.vertical ? r[3] * 0.02 : r[3] * 0.25, padX = r.vertical ? r[2] * 0.25 : r[2] * 0.02;
         if (x < r[0] - padX || x > r[0] + r[2] + padX || y < r[1] - padY || y > r[1] + r[3] + padY) continue;
-        const d = Math.abs(y - (r[1] + r[3] / 2));
+        const d = r.vertical ? Math.abs(x - (r[0] + r[2] / 2)) : Math.abs(y - (r[1] + r[3] / 2));
         if (!best || d < best.d) best = { box, i, r, d };
       }
     }
@@ -718,13 +719,16 @@
     const el = Editor.lineEl(best.box, best.i);
     let at = 0;
     if (el) {
-      const text = Editor.unitText(el), f = U.clamp((x - best.r[0]) / best.r[2], 0, 1), ends = [0];
+      const text = Editor.unitText(el), f = U.clamp(best.r.vertical ? (y - best.r[1]) / best.r[3] : (x - best.r[0]) / best.r[2], 0, 1), ends = [0];
       for (let a = 0; a < text.length;) { a = Math.max(a + 1, Editor.nextAksaraEnd(text, a)); ends.push(a); }
       at = ends[Math.round(f * (ends.length - 1))];
     }
     Editor.focusLine(best.box, best.i, at);
     return { box: best.box, i: best.i };
   };
+
+  // the guide drawn again for the line being typed (the way the lines run changed)
+  App.refreshGuide = () => { if (App.project && Editor.current && entry()) onLineFocus(Editor.current); };
 
   function onLineFocus(pos) {
     // (an event of a folio closed meanwhile, as when going back to the start screen)
@@ -950,7 +954,7 @@
       top: 'the top block of commentary', bottom: 'the bottom block of commentary', left: 'the left block of commentary', right: 'the right block of commentary',
     };
     const steps = [{ key: 'leaf', title: 'Leaf', color: Model.BOX_COLOR.leaf, label: 'Drag a rectangle around the leaf — the folio itself, without the scanner background or page header.', short: 'Draw a box round the leaf: the folio itself.' }]
-      .concat(boxes.map((b) => ({ key: b, title: Model.BOX_LABEL[b], color: Model.BOX_COLOR[b], lines: Model.lineCount(p, e.label, b), short: 'Draw a box tightly round ' + blockText[b] + '; then the number of lines.', label: 'Drag a rectangle tightly around ' + blockText[b] + ' (top of its first line to bottom of its last line), then check the number of lines.' })));
+      .concat(boxes.map((b) => ({ key: b, title: Model.BOX_LABEL[b], color: Model.BOX_COLOR[b], lines: Model.lineCount(p, e.label, b), vertical: Model.vertical(p), short: 'Draw a box tightly round ' + blockText[b] + '; then the number of lines.', label: 'Drag a rectangle tightly around ' + blockText[b] + (Model.vertical(p) ? ' (the outer edge of its first column to the outer edge of its last)' : ' (top of its first line to bottom of its last line)') + ', then check the number of lines.' })));
     const reg = Model.regions(p, e);
     const existing = reg ? Object.assign({ leaf: reg.leaf }, reg.boxes || {}) : {};
     if (!existing.leaf) { const leaf = PdfView.detectLeaf(); if (leaf) existing.leaf = leaf; }
@@ -1164,10 +1168,16 @@
     tags();
     language.addEventListener('change', tags);
   }
+  const DIRECTION_LABEL = { 'horizontal-tb': 'across, one line under another', 'vertical-rl': 'down, in columns from right to left', 'vertical-lr': 'down, in columns from left to right' };
   function renderMsTab() {
     const p = App.project;
     const host = $('tab-ms');
     host.innerHTML = '';
+    const autoDirLabel = () => {
+      const sc = (String(p.meta.script || '').match(/-([A-Z][a-z]{3})\b/) || [])[1];
+      return 'As ' + (sc && ME.Langs ? ME.Langs.scriptName(sc) : 'the script') + ' is written: ' + DIRECTION_LABEL[Model.scriptDirection(p.meta.script)];
+    };
+    const autoDir = U.el('option', { value: '', selected: !p.layout.direction }, autoDirLabel());
     const f = UI.form([
       { n: 'title', label: 'Title of the text', type: 'text' },
       { n: 'author', label: 'Author', type: 'text' },
@@ -1187,7 +1197,11 @@
     ], p.meta);
     langLists(f.el);
     f.el.addEventListener('change', () => {
+      const dir0 = Model.direction(p);
       Object.assign(p.meta, f.values());
+      // the lines' way follows the script unless the editor chose it
+      autoDir.textContent = autoDirLabel();
+      if (Model.direction(p) !== dir0) App.refreshGuide();
       screenFonts(folioText());
       $('proj-title').textContent = (p.meta.title || 'Untitled') + (p.meta.siglum ? '  ·  ' + p.meta.siglum : '');
       App.changed();
@@ -1275,10 +1289,18 @@
     };
     const layoutSel = U.el('select', { 'aria-label': 'Default layout of the folios', onchange: () => App.setLayout(layoutSel.value, 'default') },
       Object.entries(Model.LAYOUTS).map(([k, L]) => U.el('option', { value: k, selected: k === p.layout.type }, L.label)));
+    // how the lines run: as the script is written, unless chosen
+    const dirSel = U.el('select', { 'aria-label': 'How the lines run', 'data-action': 'lines-run', onchange: () => {
+      if (dirSel.value) p.layout.direction = dirSel.value; else delete p.layout.direction;
+      App.changed();
+      App.refreshGuide();
+    } }, autoDir, Model.DIRECTIONS.map((d) => U.el('option', { value: d, selected: p.layout.direction === d }, DIRECTION_LABEL[d])));
     host.append(...[
       fold('about', 'About the manuscript', f.el),
       fold('folios', 'Folios and numbering',
         U.el('label', { class: 'field' }, U.el('span', null, 'Default layout'), layoutSel),
+        U.el('label', { class: 'field' }, U.el('span', null, 'The lines run'), dirSel),
+        U.el('p', { class: 'help' }, 'Lines that run down, in columns, are still typed one to a row; the guide on the scan, the line divisions of Calibrate and the lines recognition finds follow the columns.'),
         U.el('p', { class: 'help' }, Model.LAYOUTS[p.layout.type].desc + ' A folio side can have its own layout, in the Folio tab. Usual lines per folio side:'), lines.el,
         U.el('label', { class: 'field small' }, U.el('span', null, 'Usual letters (akṣaras) in a line'), perLineInput),
         U.el('p', { class: 'help' }, 'For the scan to follow the letter being typed. Manuscribe learns the real figure from the lines typed; this one serves until then.'),

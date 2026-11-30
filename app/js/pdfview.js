@@ -493,9 +493,10 @@
     const { rect, style } = PdfView.guide;
     if (!rect || style === 'off' || PdfView.calibrating) { guideEl.hidden = true; return; }
     guideEl.hidden = false;
-    guideEl.className = 'pdf-guide guide-' + style + (rect.guessed ? ' guessed' : '');
-    // handwritten lines are seldom straight: pad the band by 25% of the line height above and below
-    const padY = rect[3] * 0.25, padX = rect[2] * 0.01;
+    guideEl.className = 'pdf-guide guide-' + style + (rect.guessed ? ' guessed' : '') + (rect.vertical ? ' vertical' : '');
+    // handwritten lines are seldom straight: pad the band by 25% of the line height above and below (a column by 25%
+    // of its width on either side)
+    const padY = rect.vertical ? rect[3] * 0.01 : rect[3] * 0.25, padX = rect.vertical ? rect[2] * 0.25 : rect[2] * 0.01;
     Object.assign(guideEl.style, { left: (rect[0] - padX) * 100 + '%', top: (rect[1] - padY) * 100 + '%', width: (rect[2] + 2 * padX) * 100 + '%', height: (rect[3] + 2 * padY) * 100 + '%' });
     scrollToGuide(instant);
   };
@@ -507,6 +508,7 @@
     const sw = parseFloat(stage.style.width), sh = parseFloat(stage.style.height);
     if (!rect || !sw || scroller.hidden || !PdfView.following) return;
     const ox = clip.offsetLeft + (parseFloat(stage.style.left) || 0), oy = clip.offsetTop + (parseFloat(stage.style.top) || 0);
+    if (rect.vertical) { scrollToColumn(rect, fx, ox, oy, sw, sh, instant); return; }
     const padY = rect[3] * 0.25;
     const top = oy + (rect[1] - padY) * sh, bottom = oy + (rect[1] + rect[3] + padY) * sh;
     const to = {};
@@ -522,6 +524,22 @@
       const left = stepped ? steppedLeft(x, ox, rect, sw, vw) : U.clamp(x - vw / 2, 0, scroller.scrollWidth - vw);
       if (Math.abs(left - vl) > (stepped ? 3 : 12)) to.left = left;
     }
+    if ('top' in to || 'left' in to) scroller.scrollTo(Object.assign(to, { behavior: instant ? 'auto' : 'smooth' }));
+  }
+
+  /* A column (a manuscript whose lines run down): the column kept in the middle of the pane across, where the page is
+     wider than the pane, and the letter being typed in the middle down it, once it has moved on by more than a little;
+     before a letter is known, the head of the column a quarter of the way down the pane. */
+  function scrollToColumn(rect, fx, ox, oy, sw, sh, instant) {
+    const to = {}, vl = scroller.scrollLeft, vw = scroller.clientWidth, vt = scroller.scrollTop, vh = scroller.clientHeight;
+    if (scroller.scrollWidth > vw + 4) {
+      const left = U.clamp(ox + (rect[0] + rect[2] / 2) * sw - vw / 2, 0, scroller.scrollWidth - vw);
+      if (Math.abs(left - vl) > 3) to.left = left;
+    }
+    const has = fx !== null && fx !== undefined;
+    const y = oy + (rect[1] + (has ? fx : 0) * rect[3]) * sh;
+    const top = U.clamp(has ? y - vh / 2 : y - vh / 4, 0, Math.max(0, scroller.scrollHeight - vh));
+    if (Math.abs(top - vt) > (has ? 12 : 3)) to.top = top;
     if ('top' in to || 'left' in to) scroller.scrollTo(Object.assign(to, { behavior: instant ? 'auto' : 'smooth' }));
   }
 
@@ -571,8 +589,8 @@
         if (!r) return;
         const s = U.el('div', { class: 'calib-rect', style: { left: r[0] * 100 + '%', top: r[1] * 100 + '%', width: r[2] * 100 + '%', height: r[3] * 100 + '%', borderColor: st.color, background: st.color + '22', color: st.color } },
           U.el('span', { style: { background: st.color } }, st.title + (st.lines ? ' · ' + st.lines + ' lines' : '')));
-        // the line divisions, to check against the scan
-        for (let k = 1; k < (st.lines || 0); k++) s.appendChild(U.el('i', { style: { top: (k * 100) / st.lines + '%' } }));
+        // the line divisions, to check against the scan (between columns, where the lines run down)
+        for (let k = 1; k < (st.lines || 0); k++) s.appendChild(st.vertical ? U.el('i', { class: 'v', style: { left: (k * 100) / st.lines + '%' } }) : U.el('i', { style: { top: (k * 100) / st.lines + '%' } }));
         overlay.appendChild(s);
         shapes[key] = s;
       };

@@ -59,8 +59,10 @@
    installed(tag), load(tag), remove(tag) take the language and script (sa-Deva where none is given); installedAll()
    -> every pack kept; installedFor(tag) -> the pack for that tag, else one of the same script, else null. */
 (function (ME) {
-  // pipeline 2: a pack may carry a language model; 3: a pack may be an outside model adapted, with its recipe
-  const CODE = { pipeline: [1, 2, 3], spacer: [1], runtimes: ['onnxruntime-web-1.31.1'] };
+  // pipeline 2: a pack may carry a language model; 3: a pack may be an outside model adapted, with its recipe; 4: its
+  // segmenter may find lines as boxes (`kind` rtmdet-lines) and its recogniser read them with an attention decoder
+  // (`decode.kind` parseq), in colour; `kinds` the segmenters and decoders this Manuscribe reads
+  const CODE = { pipeline: [1, 2, 3, 4], spacer: [1], runtimes: ['onnxruntime-web-1.31.1'], kinds: { segmenter: ['manuscribe', 'rtmdet-lines'], decode: ['ctc', 'parseq'] } };
   const SOURCE = 'https://drdhaval2785.github.io/manuscribe-models/';
   const PREFS = 'manuscribe.recognition';
   const PARTS = ['runtime', 'segmenter', 'recogniser', 'lm', 'spacer'];
@@ -127,6 +129,11 @@
     if (spacer && !CODE.spacer.includes(manifest.spacer_version)) return 'made for spacer version ' + manifest.spacer_version + '; this Manuscribe reads ' + CODE.spacer.join(', ');
     const rt = manifest.needs && manifest.needs.runtime;
     if (rt && !CODE.runtimes.includes(rt)) return 'needs ' + rt + ', which this Manuscribe does not know';
+    // (an index entry names no kinds: its manifest is asked)
+    const mods = manifest.models || {}, segKind = mods.segmenter && (mods.segmenter.kind || 'manuscribe');
+    if (segKind && typeof mods.segmenter === 'object' && !CODE.kinds.segmenter.includes(segKind)) return 'finds lines with a segmenter of a kind this Manuscribe does not know (' + segKind + ')';
+    const dec = mods.recogniser && mods.recogniser.decode && mods.recogniser.decode.kind;
+    if (dec && !CODE.kinds.decode.includes(dec)) return 'reads lines with a decoder this Manuscribe does not know (' + dec + ')';
     return '';
   }
 
@@ -426,13 +433,14 @@
     for (const k of ['segmenter', 'recogniser'].concat(spacer ? ['spacer'] : [])) models[k] = await get(pre + man.models[k].file);
     // the language model's files, still compressed: the worker decompresses and reads them (RecogLM)
     const lm = hasPart(m, 'lm') && prefs().lm !== false ? await Promise.all(man.lm.components.map(async (c) => ({ name: c.name, weight: c.weight, data: await get(pre + c.file) }))) : null;
-    const rec = man.models.recogniser;
+    const rec = man.models.recogniser, seg = man.models.segmenter;
     return {
       lm, spacer, tag: tagOf(man),
       ortJs: await text('runtime/js'), wasm: await get('runtime/wasm'), gpu: m.runtime.variant === 'webgpu' && useGpu(),
       models, P: JSON.parse(await text(pre + 'pipeline.json')), chars: JSON.parse(await text(pre + (rec.chars || 'recogniser_chars.json'))),
       S: spacer ? JSON.parse(await text(pre + 'spacer.json')) : null, threshold: spacer ? man.models.spacer.threshold : null, manifest: man, spacerLength: spacer ? spacerLength(man) : null,
       recipe: rec.prepare || null, how: rec.decode || null,
+      seg: seg.kind && seg.kind !== 'manuscribe' ? { kind: seg.kind, prepare: seg.prepare } : null,
     };
   }
 

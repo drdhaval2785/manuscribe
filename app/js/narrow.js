@@ -47,14 +47,15 @@
     b.title = lines ? 'Show the whole folio side' : 'Show three lines: the line being typed, the one above and the one below';
   };
 
-  /* One line of the scan on the screen, in px, from the calibration and the scan's zoom; null when not known. */
+  /* One line of the scan on the screen, in px, from the calibration and the scan's zoom; null when not known, or when
+     the lines are columns (the strip of three lines is three rows). */
   Narrow.scanLine = function () {
     const P = ME.PdfView, A = ME.App, M = ME.Model;
     if (!P || !A || !A.project || !A.entries || !P.pagePx1) return null;
     const e = A.entries[A.idx];
     const rect = e && M.lineRect(A.project, e, 'main', 0);
     const size = e && ((A.pageSizes && A.pageSizes[e.pdfPage]) || (A.project.pdf && A.project.pdf.size));
-    if (!rect || rect.guessed || !size || !size.width) return null;
+    if (!rect || rect.guessed || rect.vertical || !size || !size.width) return null;
     return rect[3] * P.pagePx1 * P.zoom * (size.height / size.width);
   };
   const LINES_OF_SCAN = 3; // the line being typed, the one above and the one below

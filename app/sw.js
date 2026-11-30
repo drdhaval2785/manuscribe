@@ -6,7 +6,7 @@
    The list below is written by tools/precache.mjs, with a version made from the files' contents: a change to any
    file changes it, and the browser sees a new version. tests/t-offline.js checks that it is up to date. */
 // precache:start (written by tools/precache.mjs)
-const VERSION = "0.14.0-1f953d3d54";
+const VERSION = "0.14.0-99c6370747";
 const FILES = [
   './',
   "css/app.css",
@@ -57,6 +57,7 @@ const FILES = [
   "js/pdfwrite.js",
   "js/printhtml.js",
   "js/publish.js",
+  "js/recogcols.js",
   "js/recogimage.js",
   "js/recoglm.js",
   "js/recogpack.js",

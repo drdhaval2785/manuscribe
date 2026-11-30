@@ -27,8 +27,8 @@
                          (approved: false) until it is approved: nothing is then asked and nothing can be contributed
 
    A proposed line read here keeps where it was cut from (pg.proposed[box][i].cut: its baseline and outline in the
-   rendered side, and how the side was rendered), so that once corrected and accepted its line image can be cut again
-   for a contribution. The manuscript's consent is kept in the project (p.consent: the answer, its date, the wording's
+   rendered side, and how the side was rendered; for a line found as a box, its band `a` and, for a column, `v`), so
+   that once corrected and accepted its line image can be cut again for a contribution. The manuscript's consent is kept in the project (p.consent: the answer, its date, the wording's
    version, the confirmation of the right to share, and a history), so it travels with backups and packages. */
 (function (ME) {
   const { U, UI, Model } = ME;
@@ -309,7 +309,8 @@
       const box = names[j];
       res.boxes[box].forEach((row, i) => {
         const pr = pg.proposed && pg.proposed[box] && pg.proposed[box][i];
-        if (pr && pr.src === src.id && !pr.accepted && pr.text === U.escXml(r.lines[i].text)) pr.cut = { b: row.baseline, o: row.outline, r: Object.assign({ smooth }, render) };
+        // (a line found as a box keeps its band, `a`, which its outline does not give for a column, and `v` if a column)
+        if (pr && pr.src === src.id && !pr.accepted && pr.text === U.escXml(r.lines[i].text)) pr.cut = Object.assign({ b: row.baseline, o: row.outline, r: Object.assign({ smooth }, render) }, row.band ? { a: row.band } : {}, row.vertical ? { v: true } : {});
       });
     });
     // the side's blocks from its rows, where no blocks were drawn on it (or they were found so before): each block the
@@ -406,7 +407,8 @@
       U.el('p', { class: 'help' }, 'Read in this browser with ' + man.pack + ' (segmenter ' + runOf(man, 'segmenter') + ', recogniser ' + runOf(man, 'recogniser') + '). The lines found go, as proposed lines, into the empty lines of each block, to be read and accepted; each side read is marked “OCR: recognised, not yet read”, and where no blocks were drawn on it, its blocks are taken from the rows found.'),
       U.el('label', { class: 'field small' }, U.el('span', null, 'Folio sides, from ' + e0.label), count),
       U.el('label', { class: 'field checkbox' }, back, U.el('span', null, 'After this side, the others in the background, while you work')),
-      U.el('label', { class: 'field checkbox' }, space, U.el('span', null, hasSp ? 'Put in word spaces (a line that ends in a space ends its word)' : 'Put in word spaces (the word spacer is not installed in this browser: Settings › Recognition fetches it)'))),
+      // (a pack without a spacer at all, as for a script written without spaces, does not offer one)
+      man.models.spacer ? U.el('label', { class: 'field checkbox' }, space, U.el('span', null, hasSp ? 'Put in word spaces (a line that ends in a space ends its word)' : 'Put in word spaces (the word spacer is not installed in this browser: Settings › Recognition fetches it)')) : null),
     buttons: [{ label: 'Cancel', value: false, kind: 'ghost' }, { label: 'Recognise', value: true, kind: 'primary' }] });
     if (!ok) return;
     if (hasSp) Pack().savePrefs({ space: space.checked });
@@ -426,13 +428,13 @@
     if (await busy()) return null;
     const all = A.entries.filter((e) => !e.orphan && e.pdfPage), at = Math.max(0, all.indexOf(A.entries[A.idx]));
     const sides = all.slice(at).concat(all.slice(0, at));
-    const prefs = Pack().prefs(), hasSp = Pack().hasPart(await packOf(A.project), 'spacer');
+    const prefs = Pack().prefs(), pk = await packOf(A.project), hasSp = Pack().hasPart(pk, 'spacer');
     let space = hasSp && prefs.space !== false;
     if (!opts || opts.ask !== false) {
       const sp = U.el('input', { type: 'checkbox', checked: space, disabled: !hasSp, 'data-recog': 'space' });
       const ok = await UI.modal({ title: 'Recognise the whole manuscript', className: 'recog-whole-dialog', body: U.el('div', null,
         U.el('p', { class: 'help' }, 'All ' + sides.length + ' folio sides: this one now, the rest in the background while you work (the status bar shows how far it has got, and stops it). Their lines come in as proposed lines, only into empty lines; each side read is marked “OCR: recognised, not yet read”, and where no blocks were drawn on it, its blocks are taken from the rows found.'),
-        U.el('label', { class: 'field checkbox' }, sp, U.el('span', null, hasSp ? 'Put in word spaces' : 'Put in word spaces (the word spacer is not installed in this browser: Settings › Recognition fetches it)'))),
+        pk && pk.manifest.models.spacer ? U.el('label', { class: 'field checkbox' }, sp, U.el('span', null, hasSp ? 'Put in word spaces' : 'Put in word spaces (the word spacer is not installed in this browser: Settings › Recognition fetches it)')) : null),
       buttons: [{ label: 'Cancel', value: false, kind: 'ghost' }, { label: 'Recognise all ' + sides.length, value: true, kind: 'primary' }] });
       if (!ok) return null;
       space = sp.checked;
@@ -554,6 +556,9 @@
     if (!opts.force && (p.layoutSurvey || Object.values(p.pages || {}).some((pg) => Model.pageHasContent(pg)))) return;
     const chosen = p.layout.type;
     if (!SURVEYED.includes(chosen)) { if (opts.force) U.toast('Only a linear, tripāṭha or pañcapāṭha layout can be told from the sides', 'warn'); return; }
+    // a pack whose segmenter finds lines as boxes (an outside detector) finds no blocks to tell the layout by
+    const m = await packOf(p), sk = m && m.manifest.models.segmenter.kind;
+    if (sk && sk !== 'manuscribe') { if (opts.force) U.toast('The recognition pack for this manuscript finds its lines one by one, not in blocks: its layout cannot be told from the sides', 'warn', 6000); return; }
     const v = await RV.surveyLayout(p);
     if (!v) return;
     p.layoutSurvey = { at: v.at, pack: v.pack, looked: v.looked, sides: v.sides, text: v.text, tri: v.tri, pan: v.pan, layout: v.layout, chosen };
@@ -769,7 +774,7 @@
       const page = await ME.PdfView.doc.getPage(l0.entry.pdfPage);
       const px = await renderSide(page, l0.cut.r.scale, l0.cut.r.rotation, l0.cut.r.rect);
       for (const l of group) {
-        const crop = ME.RecogRead.cut(px.data, px.width, px.height, 4, l.cut.b, l.cut.o, { cutter: { smooth: l.cut.r.smooth } });
+        const crop = ME.RecogRead.cut(px.data, px.width, px.height, 4, l.cut.b, l.cut.o, { cutter: { smooth: l.cut.r.smooth } }, l.cut.a);
         out.push({ l, base: 'lines/' + fileSafe(l.label) + '_' + l.box + '_' + String(l.i + 1).padStart(2, '0'), png: await pngOf(crop) });
       }
     }
@@ -1092,15 +1097,18 @@
     return card;
   }
 
-  // the recogniser in About the pack: Manuscribe's own with its lineage; an adapted one with where it was published,
-  // its licence and its makers
+  // an outside model in About the pack (a segmenter or a recogniser), with where it was published, its licence and
+  // its makers, and, where Manuscribe fetches it from there, that it does; null for Manuscribe's own
+  function outsideItem(man, k, label, size) {
+    const mod = man.models[k], s = mod && mod.source;
+    if (!(s && typeof s === 'object')) return null;
+    return U.el('li', { 'data-part': k }, label + ' ' + (mod.run || s.name || k) + size + ', an outside model adapted for Manuscribe (' + (s.licence || mod.licence || '') + (mod.fetch ? '; fetched from where its makers publish it' : '') + '): ',
+      s.homepage ? U.el('a', { href: s.homepage, target: '_blank', rel: 'noopener' }, s.homepage) : '', s.credit ? '. ' + s.credit + '.' : '.');
+  }
+  // the recogniser in About the pack: Manuscribe's own with its lineage; an adapted one as above
   function recogniserItem(man, size, lineage) {
-    const rec = man.models.recogniser, s = rec.source;
-    if (s && typeof s === 'object') {
-      return U.el('li', { 'data-part': 'recogniser' }, 'Recogniser ' + (s.name || runOf(man, 'recogniser')) + size + ', an outside model adapted for Manuscribe (' + (s.licence || rec.licence || '') + '): ',
-        s.homepage ? U.el('a', { href: s.homepage, target: '_blank', rel: 'noopener' }, s.homepage) : '', s.credit ? '. ' + s.credit + '.' : '.');
-    }
-    return U.el('li', { 'data-part': 'recogniser' }, 'Recogniser ' + runOf(man, 'recogniser') + size + (lineage ? ', trained ' + lineage : '') + '. It reads the hands it learned from well, others poorly.');
+    return outsideItem(man, 'recogniser', 'Recogniser', size)
+      || U.el('li', { 'data-part': 'recogniser' }, 'Recogniser ' + runOf(man, 'recogniser') + size + (lineage ? ', trained ' + lineage : '') + '. It reads the hands it learned from well, others poorly.');
   }
 
   RV.settingsPanel = function () {
@@ -1128,7 +1136,7 @@
           hasLm ? U.el('label', { class: 'field checkbox' }, useLm, U.el('span', null, 'Read with the language model (untick to read letter by letter, as the recogniser sees them)')) : null);
         partsBox.append(
           U.el('ul', { class: 'help' },
-            U.el('li', { 'data-part': 'segmenter' }, 'Segmenter ' + runOf(man, 'segmenter') + size('segmenter') + (segMs ? ', learned from ' + segMs + ' manuscripts' : '')),
+            outsideItem(man, 'segmenter', 'Segmenter', size('segmenter')) || U.el('li', { 'data-part': 'segmenter' }, 'Segmenter ' + runOf(man, 'segmenter') + size('segmenter') + (segMs ? ', learned from ' + segMs + ' manuscripts' : '')),
             recogniserItem(man, size('recogniser'), lineage),
             !(man.lm && man.lm.components) ? U.el('li', null, 'No language model in this pack: lines are read letter by letter, as the recogniser sees them.')
               : hasLm ? U.el('li', { 'data-part': 'lm' }, 'Language model' + size('lm') + ': ' + man.lm.components.map((c) => c.name + ' (' + (c.order || 6) + '-gram of ' + (c.letters ? Math.round(c.letters / 1e6 * 10) / 10 + ' M letters' : 'text') + ', weight ' + c.weight + ')').join(' and ') + '. A doubtful letter is settled by how Sanskrit runs.') : left('lm'),

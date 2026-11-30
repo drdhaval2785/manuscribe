@@ -145,6 +145,14 @@ compare them with the scan and correct the number of lines. Press Enter or Next 
 end, apply the calibration to all folio sides or to this one only. One calibration normally fits a
 whole manuscript, and you can recalibrate a single folio later.
 
+*Lines in columns.* A manuscript whose lines run down, in columns (Chinese, Japanese and Korean from the right;
+Mongolian, Manchu and ʼPhags-pa from the left), is set so by its script in the Manuscript tab (`ja-Jpan`, `zh-Hant`,
+`mn-Mong`…), or by **The lines run** under *Folios and numbering*. Each column is still typed as one line, a row in the
+typing area, the first column first. The guide on the scan marks the column being typed, and zoomed in, the scan
+follows the letter down it; a click on a column goes to its line, at about the same place down it. Calibrate draws the
+block's divisions between its columns. On a phone the scan shows the whole side for such a manuscript, not a strip of
+three lines.
+
 **3. Type.** Click a line and type. Press **Enter** at the end of each line of the manuscript.
 
 A line that does not end in a space continues its word on the next line, and the export marks this
@@ -1200,7 +1208,8 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   or as a pañcapāṭha (and beside it). Where that differs from the layout chosen, the other is offered, never put in
   place unasked; **Skip** passes over the looking. One side alone is too often misread to go by, so a manuscript is what
   at least half of those four sides with text show. The Manuscript tab says what was found, and looks again on asking.
-  A manuscript of fewer than four sides is not looked at.
+  A manuscript of fewer than four sides is not looked at, nor one read with a pack that finds its lines one by one
+  rather than in blocks (the Japanese pack).
 - **What a side read gets.** It is marked *OCR: recognised, not yet read*. Each block in which rows were found has as
   many lines as rows, never fewer than its last line with text, its empty lines after them dropped (a block with no
   rows found keeps its count). Where no blocks were drawn on the side, its blocks are taken from the rows found, so
@@ -1244,6 +1253,18 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   century; graphemic, its abbreviations not resolved), converted from kraken to ONNX. Such a model keeps its makers'
   licence, which Settings shows with their names and where they published it, and each line is made ready as they
   made theirs (its own height and padding) before it is read. About the pack says so.
+- **Japanese, in columns.** The Japanese pack (`ja-Jpan`) is NDL古典籍OCR-Lite 1.4.3 of the National Diet Library of
+  Japan (CC BY 4.0), made for classical Japanese books and Chinese books printed or copied in Japan (和古書, 漢籍): its
+  line detector finds each column or row of a page as a box, they are read in NDL's own reading order (right to left,
+  and block by block on a page with pictures), and its recogniser reads each column turned to lie on its side, in
+  colour, as NDL's program does. Manuscribe reads it exactly as NDL's program does, letter for letter on the pages
+  tried. Its two models (82 MB) are not copied to Manuscribe's site: Manuscribe fetches them from NDL's own repository,
+  at that version, and checks them as any pack's files. The side is drawn larger for it (1600 px for the leaf's height);
+  a side of sixteen columns was read in about 5 s in Chrome with WebGPU (its detector takes about 2.3 s on WebAssembly,
+  its recogniser a quarter of a second a column). Its lines come in one block, in reading order, each marked a column
+  for the guide; it puts in no word spaces (none are written), and a manuscript read with it is not looked at for its
+  layout first. A scan that shows two pages side by side, as libraries photograph East Asian books, is read as one side,
+  both pages together.
 - **Nothing is sent anywhere.** Reading a page needs nothing from anyone.
 - **Helping to train the models is your choice, per manuscript.** If you tick, in Settings › Recognition, that you
   wish to be asked, Manuscribe asks for each manuscript you read here whether its corrected lines may be used to train
