@@ -196,10 +196,10 @@
       // the scan's controls and the status bar's in one ⋯ menu at the end of the folio bar (a choice made closes it;
       // the zoom buttons keep it open), ⌖ Calibrate a button before it; only Follow stays over the scan
       const items = U.el('div', { class: 'menu-items' },
-        U.el('div', { class: 'pm-zoom' }, $('btn-zoom-out'), $('pdf-zoom'), $('btn-zoom-in')), $('btn-pdf-mode'), $('btn-rotate'), $('btn-filters'),
+        U.el('div', { class: 'pm-zoom' }, $('btn-zoom-out'), $('pdf-zoom'), $('btn-zoom-in')), $('btn-pdf-mode'), $('btn-rotate'), $('btn-filters'), $('btn-segments'),
         U.el('div', { class: 'menu-sep' }),
         $('btn-view'), $('sel-proof'), $('translit-badge'), ...right.querySelectorAll('.ed-zoom-ctl'), $('storage-warning'));
-      const menu = U.el('details', { class: 'menu more-menu' }, U.el('summary', { class: 'nbtn', title: 'The scan: zoom, leaf or page, rotation, brightness. The whole folio, how far it has got, the typing scheme, the size of the letters' }, '⋯'), items);
+      const menu = U.el('details', { class: 'menu more-menu' }, U.el('summary', { class: 'nbtn', title: 'The scan: zoom, leaf or page, rotation, brightness, the segmenter’s lines. The whole folio, how far it has got, the typing scheme, the size of the letters' }, '⋯'), items);
       items.addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('.pm-zoom, .ed-zoom-ctl')) menu.open = false; });
       view.hidden = true;
       cal.dataset.label = cal.textContent;
@@ -219,7 +219,7 @@
       Narrow.headLines(ME.Editor && ME.Editor.current);
     } else {
       const menu = nav.querySelector('details.more-menu'), head = pane.querySelector('.lv-head');
-      view.querySelector('.menu-items').append($('btn-pdf-mode'), $('btn-rotate'), $('btn-filters'));
+      view.querySelector('.menu-items').append($('btn-pdf-mode'), $('btn-rotate'), $('btn-filters'), $('btn-segments'));
       view.hidden = false;
       cal.textContent = cal.dataset.label || '⌖ Calibrate';
       cal.title = 'Draw the leaf and the text blocks on the PDF';

@@ -135,7 +135,7 @@ function scanPdf() {
       await new Promise((res) => setTimeout(res, 120));
       const items = d.querySelector('.menu-items');
       const m = r(items);
-      const inMenu = ['btn-zoom-out', 'pdf-zoom', 'btn-zoom-in', 'btn-pdf-mode', 'btn-rotate', 'btn-filters', 'btn-view', 'sel-proof', 'translit-badge'].every((id) => items.contains(document.getElementById(id)));
+      const inMenu = ['btn-zoom-out', 'pdf-zoom', 'btn-zoom-in', 'btn-pdf-mode', 'btn-rotate', 'btn-filters', 'btn-segments', 'btn-view', 'sel-proof', 'translit-badge'].every((id) => items.contains(document.getElementById(id)));
       const whole = m.top >= r(d).bottom && m.bottom <= innerHeight && m.height > 150;
       const zoomed = document.getElementById('btn-zoom-in').getBoundingClientRect().height >= 36;
       const readable = Math.abs(lum(getComputedStyle(document.getElementById('btn-rotate')).color) - lum(getComputedStyle(items).backgroundColor)) > 100;
@@ -147,7 +147,7 @@ function scanPdf() {
       const overScan = [...document.querySelectorAll('.pdf-tools > *')].filter((e) => !e.hidden).map((e) => e.id);
       return { calIn: !cal.hidden && cal.textContent === '⌖' && !!cal.closest('#midbar') && r(cal).left >= 0 && r(cal).right <= W && r(cal).height >= 36, menuIn: m.right <= W + 0.5 && m.left >= -0.5, inMenu, whole, zoomed, readable, overScan, followIn: f.left >= 0 && f.right <= W && f.height >= 36, view: document.querySelector('.pdf-tools details.pdf-view').hidden, W };
     });
-    T.check('the scan’s controls (zoom, leaf or page, rotation, brightness) are in the folio bar’s ⋯ menu with the folio’s own, the menu whole and within the screen, its buttons readable; ⌖ Calibrate a button in the bar; nothing over the scan but Follow, in view when needed; the View menu of the computer put away', tools.calIn && tools.menuIn && tools.inMenu && tools.whole && tools.zoomed && tools.readable && tools.overScan.length === 0 && tools.followIn && tools.view, tools);
+    T.check('the scan’s controls (zoom, leaf or page, rotation, brightness, the segmenter’s lines) are in the folio bar’s ⋯ menu with the folio’s own, the menu whole and within the screen, its buttons readable; ⌖ Calibrate a button in the bar; nothing over the scan but Follow, in view when needed; the View menu of the computer put away', tools.calIn && tools.menuIn && tools.inMenu && tools.whole && tools.zoomed && tools.readable && tools.overScan.length === 0 && tools.followIn && tools.view, tools);
 
     // the brightness pop-up on a phone: under the scan, within the screen, with Done, which puts it away; a tap elsewhere does too
     const bright = await page.evaluate(async () => {
