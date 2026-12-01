@@ -23,7 +23,7 @@ const { launch, sleep, checks, WORK, SAMPLE, crashed } = require('./h');
   const bar = await vis('#topbar');
   T.check('the top bar has at most 7 controls, with Export… and no Backup or Layout (' + bar.length + ')', bar.length <= 7 && bar.includes('Export…') && !bar.includes('Backup') && !bar.some((b) => /Layout/.test(b)), bar);
   const pdfBar = await page.evaluate(() => { const m = document.querySelector('.pdf-view'); return m ? [...m.querySelectorAll('.menu-items .pbtn')].map((b) => b.textContent.trim()) : null; });
-  T.check('the PDF’s Leaf, Rotate and Brightness are in one View menu', pdfBar && pdfBar.length === 3 && /Leaf/.test(pdfBar[0]), pdfBar);
+  T.check('the PDF’s Leaf, Rotate, Brightness and Segmenter’s lines are in one View menu', pdfBar && pdfBar.length === 4 && /Leaf/.test(pdfBar[0]) && /Rotate/.test(pdfBar[1]) && /Brightness/.test(pdfBar[2]) && /Segmenter’s lines/.test(pdfBar[3]), pdfBar);
   // the brightness box on a computer: Apply keeps what was chosen and puts it away, as Esc does
   const bright = await page.evaluate(async () => {
     const w = (ms) => new Promise((r) => setTimeout(r, ms));
