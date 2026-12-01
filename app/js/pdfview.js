@@ -24,7 +24,7 @@
     calibrating: false,
   };
 
-  let root, scroller, clip, stage, overlay, guideEl, emptyEl, calibBar, pageInfo;
+  let root, scroller, clip, stage, overlay, guideEl, segEl, emptyEl, calibBar, pageInfo;
 
   PdfView.init = function (rootEl, callbacks) {
     root = rootEl;
@@ -35,7 +35,8 @@
     stage = U.el('div', { class: 'pdf-stage' });
     overlay = U.el('div', { class: 'pdf-overlay' });
     guideEl = U.el('div', { class: 'pdf-guide', hidden: true });
-    overlay.appendChild(guideEl);
+    segEl = U.el('div', { class: 'pdf-seg', hidden: true, 'data-view': 'segments' });
+    overlay.append(segEl, guideEl);
     stage.appendChild(overlay);
     clip.appendChild(stage);
     scroller.appendChild(clip);
@@ -343,6 +344,7 @@
     const paper = samplePaper(r, PdfView.leaf);
     if (PdfView.cb.onPaper) PdfView.cb.onPaper(paper);
     PdfView.positionGuide(true);
+    PdfView.drawSegments();
     // warm the cache for the next page
     const next = entry.pdfPage + 1;
     if (next <= PdfView.doc.numPages) setTimeout(() => { if (seq === PdfView.renderSeq) renderToCanvas(next, scale, region).catch(() => {}); }, 400);
@@ -499,6 +501,42 @@
     const padY = rect.vertical ? rect[3] * 0.01 : rect[3] * 0.25, padX = rect.vertical ? rect[2] * 0.25 : rect[2] * 0.01;
     Object.assign(guideEl.style, { left: (rect[0] - padX) * 100 + '%', top: (rect[1] - padY) * 100 + '%', width: (rect[2] + 2 * padX) * 100 + '%', height: (rect[3] + 2 * padY) * 100 + '%' });
     scrollToGuide(instant);
+  };
+
+  /* The lines and blocks recognition's segmenter found on the side shown (View › Segmenter's lines): each block a dashed
+     rectangle, each line its outline, lightly filled, and its baseline, with its number at its start, all in the page's
+     own fractions (cb.segmentsFor(entry) -> Model.foundLines), so that they lie where the segmenter put them at any
+     zoom. Only what was found on the page turned as it is now is drawn. -> how many lines are drawn */
+  PdfView.showSegments = false;
+  PdfView.setSegments = function (on) { PdfView.showSegments = !!on; return PdfView.drawSegments(); };
+  PdfView.drawSegments = function () {
+    if (!segEl) return 0;
+    segEl.innerHTML = '';
+    const found = PdfView.showSegments && PdfView.entry && PdfView.cb.segmentsFor ? PdfView.cb.segmentsFor(PdfView.entry) : null;
+    const rot = PdfView.rotation || 0;
+    const lines = found ? found.lines.filter((l) => l.rotation === rot) : [], blocks = found ? found.blocks.filter((b) => b.rotation === rot) : [];
+    segEl.hidden = !lines.length || PdfView.calibrating;
+    if (!lines.length) return 0;
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 1 1');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    const add = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); svg.appendChild(e); return e; };
+    const pts = (a) => a.map((q) => q[0].toFixed(5) + ',' + q[1].toFixed(5)).join(' ');
+    for (const b of blocks) add('rect', { class: 'seg-block', x: b.rect[0], y: b.rect[1], width: b.rect[2], height: b.rect[3], 'data-box': b.box });
+    lines.forEach((l, k) => {
+      add('polygon', { class: 'seg-line' + (k % 2 ? ' odd' : '') + (l.accepted ? ' accepted' : ''), points: pts(l.outline), 'data-box': l.box, 'data-i': l.i });
+      if (l.baseline.length > 1) add('polyline', { class: 'seg-base', points: pts(l.baseline) });
+    });
+    segEl.appendChild(svg);
+    // the numbers, as the typing area counts the lines of each block (an SVG stretched to the page would stretch them)
+    const many = new Set(lines.map((l) => l.box)).size > 1;
+    for (const l of lines) {
+      const at = l.baseline.length ? l.baseline[0] : l.outline[0];
+      const x = l.vertical ? Math.max(...l.outline.map((q) => q[0])) : Math.min(...l.outline.map((q) => q[0]));
+      const y = l.vertical ? Math.min(...l.outline.map((q) => q[1])) : at[1];
+      segEl.appendChild(U.el('span', { class: 'seg-n' + (l.vertical ? ' vertical' : ''), style: { left: x * 100 + '%', top: y * 100 + '%' } }, (many ? l.box + ' ' : '') + (l.i + 1)));
+    }
+    return lines.length;
   };
 
   // Bring the current line to the middle of the pane. Computed from the page geometry: the band itself

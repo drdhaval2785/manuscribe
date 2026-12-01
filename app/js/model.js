@@ -469,6 +469,34 @@
     return { type, lines, leaf, aspect, boxes, calibrated, regions: reg, gloss: !!LAYOUTS[type].gloss, sides: !!LAYOUTS[type].sides };
   };
 
+  /* What recognition's segmenter found on a side, as it lies on the page (the page's own fractions, of the page as it
+     was turned when it was read: rotation): each line it read, its outline and baseline, with its block and number;
+     and each block, the rectangle round its lines' outlines (as recognition gives a side its blocks). From the cut each
+     proposed line keeps (pg.proposed[box][i].cut: b baseline, o outline, r the render, v a column), accepted or not;
+     a line typed or brought in has none. -> {lines: [{box, i, outline, baseline, vertical, accepted, rotation}],
+     blocks: [{box, rect, rotation}]}, both empty where nothing was found here. Shown over the scan by View ›
+     Segmenter's lines, so that a misread line can be told from a line cut wrongly. */
+  Model.foundLines = function (project, entry) {
+    const pg = project && entry && project.pages[entry.label], lines = [], blocks = [];
+    for (const [box, rows] of Object.entries((pg && pg.proposed) || {})) {
+      const mine = [];
+      for (const [i, pr] of Object.entries(rows || {})) {
+        const cut = pr && pr.cut, r = cut && cut.r;
+        if (!r || !r.vw || !r.vh || !r.rect || !(cut.o && cut.o.length > 2)) continue;
+        const at = (q) => [r.rect[0] + q[0] / r.vw, r.rect[1] + q[1] / r.vh];
+        const line = { box, i: +i, outline: cut.o.map(at), baseline: (cut.b || []).map(at), vertical: !!cut.v, accepted: !!pr.accepted, rotation: r.rotation || 0 };
+        lines.push(line);
+        mine.push(line);
+      }
+      for (const rot of [...new Set(mine.map((l) => l.rotation))]) {
+        const pts = mine.filter((l) => l.rotation === rot).flatMap((l) => l.outline), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+        blocks.push({ box, rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)], rotation: rot });
+      }
+    }
+    lines.sort((a, b) => (a.box === b.box ? a.i - b.i : a.box < b.box ? -1 : 1));
+    return { lines, blocks };
+  };
+
   // Page-normalised rectangle of line `i` of `box`, for the reading guide on the PDF.
   /* Where line i of a block is on the page, [x, y, w, h] page-normalised; null where nothing is known of the page.
      Before the blocks are drawn, a guess: the standard block inside the leaf (the leaf is found on the scan when a

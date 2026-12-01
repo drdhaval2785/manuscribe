@@ -68,6 +68,16 @@ body.sidebar-open #sidebar { display: flex; }
 .pdf-stage.panning { cursor: grabbing; }
 .pdf-stage canvas { display: block; position: absolute; }
 .pdf-overlay { position: absolute; inset: 0; pointer-events: none; }
+/* View › Segmenter's lines: the blocks (dashed), each line's outline (filled lightly, in two blues by turns) and its
+   baseline (red), and its number, over the scan; never in the way of a click */
+.pdf-seg { position: absolute; inset: 0; pointer-events: none; }
+.pdf-seg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pdf-seg .seg-block { fill: none; stroke: #0a7d3b; stroke-width: 2px; stroke-dasharray: 7 4; vector-effect: non-scaling-stroke; }
+.pdf-seg .seg-line { fill: rgba(31, 111, 235, .10); stroke: rgba(31, 111, 235, .85); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.pdf-seg .seg-line.odd { fill: rgba(126, 87, 194, .10); stroke: rgba(126, 87, 194, .85); }
+.pdf-seg .seg-base { fill: none; stroke: #e0245e; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.pdf-seg .seg-n { position: absolute; transform: translate(calc(-100% - 4px), -100%); font: 600 11px/1 system-ui, sans-serif; color: #fff; background: rgba(31, 111, 235, .9); padding: 1px 3px; border-radius: 3px; white-space: nowrap; }
+.pdf-seg .seg-n.vertical { transform: translate(-50%, calc(-100% - 4px)); }
 .calibrating .pdf-overlay { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .calibrating .pdf-stage { cursor: crosshair; }
 .pdf-guide { position: absolute; pointer-events: none; transition: top .18s ease, left .18s ease, width .18s ease, height .18s ease; border-radius: 3px; }

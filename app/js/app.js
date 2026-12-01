@@ -37,6 +37,8 @@
       onZoom: (z) => { $('pdf-zoom').textContent = Math.round(z * 100) + '%'; if (ME.Narrow && ME.Narrow.on()) { ME.Narrow.save({ pdf: z }); return; } if (App.project) { App.project.ui.pdfZoom = z; App.changed(true); } },
       onFollow: (on) => { $('btn-follow').hidden = on; },
       onPick: (x, y) => App.pickLine(x, y),
+      // View › Segmenter's lines: what recognition found on the side shown
+      segmentsFor: (e) => (App.project ? Model.foundLines(App.project, e) : null),
     });
     Editor.init($('editor-pane'), {
       onChange: () => App.changed(),
@@ -1687,6 +1689,13 @@
     App.changed(true);
   };
 
+  // View › Segmenter's lines, ticked or not
+  function segmentsButton() {
+    const b = $('btn-segments');
+    b.setAttribute('aria-pressed', String(!!PdfView.showSegments));
+    b.textContent = (PdfView.showSegments ? '✓ ' : '') + 'Segmenter’s lines';
+  }
+
   function applyUiState() {
     const p = App.project;
     const ui = p.ui;
@@ -1699,6 +1708,8 @@
     PdfView.rotation = ui.rotation || 0;
     $('pdf-zoom').textContent = Math.round(PdfView.zoom * 100) + '%';
     $('btn-pdf-mode').textContent = PdfView.mode === 'leaf' ? 'Leaf' : 'Page';
+    PdfView.showSegments = !!ui.segments;
+    segmentsButton();
     PdfView.setFilters(ui.filters || {});
     Editor.zoom = ui.editorZoom || 1;
     // a phone: the device's own sizes (narrow.js), not the project's
@@ -1776,6 +1787,15 @@
       App.changed(true);
     };
     $('btn-rotate').onclick = () => { App.project.ui.rotation = ((App.project.ui.rotation || 0) + 90) % 360; PdfView.setRotation(App.project.ui.rotation); App.changed(true); };
+    // the lines recognition's segmenter found, over the scan, or not; kept with the project, as Leaf or Page is
+    $('btn-segments').onclick = () => {
+      const on = !PdfView.showSegments;
+      App.project.ui.segments = on;
+      const n = PdfView.setSegments(on);
+      segmentsButton();
+      App.changed(true);
+      if (on && !n) U.toast(Model.foundLines(App.project, entry()).lines.length ? 'This side was read with the page turned otherwise: turn it back (View › Rotate) to see its lines' : 'Recognition has not read this side: there are no lines of the segmenter’s to show', 'info', 5000);
+    };
     $('btn-follow').onclick = () => PdfView.resumeFollow();
     $('btn-follow').onpointerdown = (e) => e.preventDefault(); // the caret stays in its line
     $('btn-calibrate').onclick = () => App.calibrate();

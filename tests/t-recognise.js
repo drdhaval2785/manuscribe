@@ -438,6 +438,37 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     T.check('a side read is marked “OCR: recognised, not yet read”, given its blocks from the rows found (no calibrating), and the guide follows each line\'s own outline, inside its block',
       read.level === 'ocr' && read.from === 'recognition' && read.calibrated && read.inside, read);
     T.check('the status bar says at once that the side read is from OCR, not yet read', read.shownLevel === 'ocr', read.shownLevel);
+    // ---- View › Segmenter's lines: what the segmenter found, over the scan, where the guide puts each line
+    const seg = await page.evaluate(async () => {
+      const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      const p = ME.App.project, e = ME.App.entries[ME.App.idx], pg = p.pages[e.label], btn = document.getElementById('btn-segments');
+      const cuts = Object.values(pg.proposed.main).filter((x) => x.cut).length;
+      btn.click(); await w(300);
+      const layer = document.querySelector('.pdf-seg'), polys = [...layer.querySelectorAll('polygon')];
+      // (each number that of its line, as the typing area counts them: the first line was typed by hand here, so has none)
+      const out = { cuts, polys: polys.length, bases: layer.querySelectorAll('polyline').length, blocks: layer.querySelectorAll('rect').length,
+        nums: [...layer.querySelectorAll('.seg-n')].map((n) => n.textContent).join() === polys.map((q) => String(+q.dataset.i + 1)).join(),
+        shown: !layer.hidden, pressed: btn.getAttribute('aria-pressed'), label: btn.textContent, kept: p.ui.segments === true };
+      // each line's outline inside the band the guide draws for it on the scan
+      out.inside = [];
+      for (const poly of polys.slice(0, 3)) {
+        const i = +poly.dataset.i;
+        ME.Editor.focusLine('main', i, 0); await w(400);
+        const a = poly.getBoundingClientRect(), g = document.querySelector('.pdf-guide').getBoundingClientRect();
+        out.inside.push(a.left >= g.left - 2 && a.right <= g.right + 2 && a.top >= g.top - 2 && a.bottom <= g.bottom + 2);
+      }
+      // the side shown again (another side and back): drawn again; off: put away
+      ME.App.rerender(); await w(400);
+      out.again = document.querySelectorAll('.pdf-seg polygon').length;
+      btn.click(); await w(200);
+      out.off = { hidden: document.querySelector('.pdf-seg').hidden, pressed: btn.getAttribute('aria-pressed'), kept: p.ui.segments === false };
+      // (the line last focused let go, as the checks after these expect)
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      return out;
+    });
+    T.check('View › Segmenter\'s lines shows over the scan each line the segmenter found (' + seg.polys + '), its outline, baseline and number, and its block; each where the guide puts that line; ticked, and kept with the project',
+      seg.polys === seg.cuts && seg.polys > 0 && seg.bases === seg.polys && seg.blocks === 1 && seg.nums && seg.shown && seg.pressed === 'true' && /^✓ /.test(seg.label) && seg.kept && seg.inside.length && seg.inside.every(Boolean) && seg.again === seg.polys, seg);
+    T.check('and unticked, they are put away', seg.off.hidden && seg.off.pressed === 'false' && seg.off.kept, seg.off);
     // ---- the letters the model was unsure of, marked in the proposed lines
     const doubt = await page.evaluate(() => {
       const p = ME.App.project, e = ME.App.entries[ME.App.idx], pg = p.pages[e.label], H = ME.HTR;

@@ -36,10 +36,11 @@
         <button id="btn-zoom-out" class="pbtn" title="Zoom out (Ctrl+wheel)">−</button>
         <button id="pdf-zoom" class="pbtn zoom" title="Reset zoom">100%</button>
         <button id="btn-zoom-in" class="pbtn" title="Zoom in (Ctrl+wheel)">+</button>
-        <details class="menu pdf-view"><summary class="pbtn" title="Leaf or page, rotation, brightness">View</summary><div class="menu-items">
+        <details class="menu pdf-view"><summary class="pbtn" title="Leaf or page, rotation, brightness, the segmenter’s lines">View</summary><div class="menu-items">
           <button id="btn-pdf-mode" class="pbtn" title="Show only the leaf (as calibrated) or the whole PDF page">Leaf</button>
           <button id="btn-rotate" class="pbtn" title="Rotate the page">⟳ Rotate</button>
           <button id="btn-filters" class="pbtn" title="Brightness / contrast">◐ Brightness</button>
+          <button id="btn-segments" class="pbtn" data-action="segments" aria-pressed="false" title="Show the blocks, the lines and their baselines as recognition’s segmenter found them on this side: where a line was read wrongly, whether it was cut wrongly (the segmenter) or misread (the recogniser)">Segmenter’s lines</button>
         </div></details>
         <button id="btn-follow" class="pbtn accent" hidden title="You moved the scan by hand: the scan follows the line being typed again">↩ Follow</button>
         <button id="btn-recognise" class="pbtn accent" data-action="recognise-toolbar" title="Read this folio side with the recognition models (OCR): its lines are proposed, and its blocks found">⚡ Recognise</button>

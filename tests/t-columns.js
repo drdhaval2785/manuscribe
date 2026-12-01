@@ -240,6 +240,17 @@ const lev = (a, b) => { let p = [...Array(b.length + 1).keys()]; for (let i = 1;
     T.check('its columns are in reading order, right to left, each kept with its band and marked a column', run.columns === run.n && run.xs.every((x, i) => i === 0 || x < run.xs[i - 1]), run.xs);
     T.check('read from the PDF as drawn here, the text is the reference\'s within ' + (100 * cer).toFixed(1) + ' % (' + JSON.stringify((run.texts[0] || '').slice(0, 17)) + ' for ' + JSON.stringify(want[0].slice(0, 17)) + ')', cer < 0.1, { cer, got: run.texts.slice(0, 3), want: want.slice(0, 3) });
     T.check('the guide on the scan marks the first column found, at the right of the page, as a column; the block taken from the columns found', run.r0 && run.r0[4] === true && run.r0[0] > 0.5 && run.r0[3] > 3 * run.r0[2] && /vertical/.test(g2) && run.from === 'recognition', { r0: run.r0, g2, from: run.from });
+    // View › Segmenter's lines over columns: each column found, numbered above its head, the first at the right
+    const seg = await page.evaluate(async () => {
+      document.getElementById('btn-segments').click();
+      await new Promise((r) => setTimeout(r, 300));
+      const polys = [...document.querySelectorAll('.pdf-seg polygon')].map((q) => q.getBoundingClientRect()), nums = [...document.querySelectorAll('.pdf-seg .seg-n')];
+      const out = { polys: polys.length, tall: polys.every((r) => r.height > 3 * r.width), rtl: polys.every((r, i) => i === 0 || r.left < polys[i - 1].left), vertical: nums.length === polys.length && nums.every((n) => n.classList.contains('vertical')),
+        above: nums.length && nums[0].getBoundingClientRect().bottom <= polys[0].top + 2 };
+      document.getElementById('btn-segments').click();
+      return out;
+    });
+    T.check('View › Segmenter\'s lines shows the columns found, tall and right to left, each numbered above its head', seg.polys === run.n && seg.tall && seg.rtl && seg.vertical && seg.above, seg);
     T.check('no errors in the page', !page.errors.length, page.errors);
   } finally {
     await browser.close();

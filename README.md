@@ -184,7 +184,7 @@ and offers **Download .xml** and **Download .html**.
 | Area | What it holds |
 |---|---|
 | **Top bar** | Your projects, the title, the save status, Export… (TEI XML, an HTML page, a backup file), Settings, Help, and a button to show or hide the side panel |
-| **PDF pane** (top) | The scan, with the current line lit up; a click on another line goes to it in the typing area; zoomed in, it keeps the letter you are typing in the middle. Drag it to look elsewhere (a marginal note, say): it then stays put until you move to another line or press **↩ Follow**. Its tools: zoom (also Ctrl + wheel, or a pinch), Leaf or whole page, rotate, brightness, contrast, greyscale and invert, and Calibrate |
+| **PDF pane** (top) | The scan, with the current line lit up; a click on another line goes to it in the typing area; zoomed in, it keeps the letter you are typing in the middle. Drag it to look elsewhere (a marginal note, say): it then stays put until you move to another line or press **↩ Follow**. Its tools: zoom (also Ctrl + wheel, or a pinch), Leaf or whole page, rotate, brightness, contrast, greyscale and invert, the segmenter's lines, and Calibrate |
 | **Middle bar** | Previous and next folio, the folio list, **⧉ XML** (copy this folio), and the tag toolbar. Drag it to resize the panes |
 | **Typing area** (bottom) | The folio you type into. Marginal notes stand outside the red rules, and editorial notes in a panel below the folio |
 | **Status bar** | Where you are, the open tags at the cursor, how far this folio side has got (not stated, OCR, or proofread to a level), the typing scheme, **A− / A+** for the size of the letters (50–200%), and **− / +** for the size of the whole folio |
@@ -1249,6 +1249,12 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   language model changed the recogniser's reading there, what the recogniser itself read (*· recogniser रि*: हारइति,
   read हारिति by the recogniser, made हारइति by the language model). A line read here is marked by its doubtful
   akṣaras only, not dotted whole.
+- **Cut wrongly, or read wrongly?** *View › Segmenter's lines* shows over the scan what recognition's segmenter found
+  on the side: each block as a dashed rectangle, each line's outline and its baseline in red, numbered as the typing
+  area numbers it (a column numbered above its head). A line read badly whose outline takes in half of the line
+  below, or misses its upper strokes, or two lines joined in one, was cut wrongly: the segmenter's error; a line
+  outlined well and read badly is the recogniser's. Ticked, it stays on for the transcription, side after side;
+  it shows the lines read on this computer, accepted or not, not lines typed or brought in.
 - **Many sides at once.** This side is read in front of you, and the next ones (or the whole manuscript) in the
   background while you work: the status bar shows how far it has got, with **Stop**. When a new manuscript is
   imported, Manuscribe offers to read it all this way. What is read is saved once a minute while it reads, and when
