@@ -676,7 +676,8 @@
         const r = place(p, e, res, src, px.render, opts.space, w.P.cutter.smooth);
         bg.placed += r.placed;
         bg.done++;
-        A.changed();
+        // saved once a minute while the sides are read (App.changedLater), and at the end
+        A.changedLater();
         if (cur && A.rerender) A.rerender();
         show();
       }
@@ -686,7 +687,8 @@
     RV.bg = null;
     el.hidden = true;
     idle();
-    if (A.project === p) { A.changed(); rerenderMs(); if (A.refreshSidebar) A.refreshSidebar(); }
+    // what was read, saved now (another project opened meanwhile saved this one as it was left: App.open)
+    if (A.project === p) { await A.save(); rerenderMs(); if (A.refreshSidebar) A.refreshSidebar(); }
     U.toast((bg.error ? 'Recognition in the background stopped: ' + bg.error + '. ' : bg.stopped ? 'Recognition in the background stopped. ' : 'Recognition in the background finished: ')
       + bg.placed + ' line(s) proposed on ' + bg.done + ' of ' + bg.total + ' folio sides' + (bg.skipped.length ? '; ' + bg.skipped.length + ' proofread side(s) left as they were' : ''), bg.error ? 'err' : 'ok', 8000);
     RV.lastBackground = bg;
@@ -721,7 +723,7 @@
         const r = place(p, e, res, src, px.render, opts.space, w.P.cutter.smooth);
         tot.placed += r.placed; tot.skipped += r.skipped; tot.lost += r.lost; tot.counts += r.counts; tot.sides++;
         tot.times.push(Object.assign({ label: e.label, backends: res.backends }, res.times));
-        A.changed();
+        A.changedLater();
       }
     } catch (err) {
       tot.error = err.message || String(err);
@@ -730,7 +732,8 @@
     tot.stopped = stopped;
     if (close) close('done');
     idle();
-    A.changed();
+    // the sides read, saved now that the reading is done (each marked as changed as it was placed: changedLater)
+    await A.save();
     if (A.rerender) A.rerender();
     rerenderMs();
     RV.last = tot;

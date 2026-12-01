@@ -97,8 +97,25 @@
     if (!quiet) updateProgress();
   };
 
+  /* A change made by recognition, side after side: saved once a minute while it reads, and at once when it stops
+     (RecogView calls App.save; App.flush, on leaving the page or the project, saves it too), not 700 ms after each side
+     as a change typed is. Every save writes the whole project, and writing it after each side of a long manuscript
+     took Safari's memory to its limit. A change the user makes meanwhile is saved as before, recognition's with it. */
+  let saveLater = null;
+  App.changedLater = function () {
+    if (!App.project) return;
+    App.project.modified = Date.now();
+    if (App.saveState !== 'dirty') setSaveState('later');
+    if (!saveLater) saveLater = setTimeout(() => { saveLater = null; App.save(); }, App.SAVE_WHILE_READING_MS);
+    updateProgress();
+  };
+  // (read when a wait begins: a test may shorten it)
+  App.SAVE_WHILE_READING_MS = 60 * 1000;
+
   App.save = async function () {
     if (!App.project) return;
+    // whatever was waiting for its minute goes with this save
+    if (saveLater) { clearTimeout(saveLater); saveLater = null; }
     try {
       await Store.putProject(App.project);
       App.lastSaved = Date.now();
@@ -116,15 +133,16 @@
     const a = document.activeElement;
     if (a && a.classList && a.classList.contains('line')) Editor.commit(a);
     saveSoon.flush();
-    if (App.project && App.saveState === 'dirty') App.save();
+    if (App.project && (App.saveState === 'dirty' || App.saveState === 'later')) App.save();
   };
 
   function setSaveState(s) {
     App.saveState = s;
     const el = $('save-status');
     el.className = 'save-status ' + s;
-    el.textContent = s === 'dirty' ? 'Saving…' : s === 'error' ? 'Not saved!' : 'Saved';
-    el.title = s === 'saved' ? 'All changes are saved in this browser' + (App.lastSaved ? ' (' + new Date(App.lastSaved).toLocaleTimeString() + ')' : '') : '';
+    el.textContent = s === 'dirty' ? 'Saving…' : s === 'later' ? 'Saving each minute' : s === 'error' ? 'Not saved!' : 'Saved';
+    el.title = s === 'saved' ? 'All changes are saved in this browser' + (App.lastSaved ? ' (' + new Date(App.lastSaved).toLocaleTimeString() + ')' : '')
+      : s === 'later' ? 'Recognition is reading folio sides: what it reads is saved in this browser once a minute, and when it stops' + (App.lastSaved ? ' (last saved ' + new Date(App.lastSaved).toLocaleTimeString() + ')' : '') : '';
   }
 
   function projectJson() {
@@ -513,6 +531,8 @@
   /* ---------- opening ---------- */
 
   App.open = async function (id, opts) {
+    // the project open until now saved first: a change may be waiting (recognition's, for its minute)
+    if (App.project && App.project.id !== id) App.flush();
     const raw = await Store.getProject(id);
     if (!raw) { U.toast('Project not found', 'err'); return App.showStart(); }
     const p = Model.upgrade(raw);

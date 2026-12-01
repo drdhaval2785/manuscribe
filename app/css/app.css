@@ -38,7 +38,7 @@ button { font-family: inherit; }
 .tb-select select { background-color: var(--chrome-2); color: var(--chrome-ink); border: 1px solid rgba(255,255,255,.15); border-radius: 6px; padding: 4px 6px; font: 13px var(--ui); }
 .save-status { font-size: 12px; padding: 3px 8px; border-radius: 10px; opacity: .8; }
 .save-status.saved::before { content: '✓ '; color: #8fd19e; }
-.save-status.dirty { color: #ffd27a; }
+.save-status.dirty, .save-status.later { color: #ffd27a; }
 .save-status.error { background: #a61e1e; color: #fff; opacity: 1; }
 
 /* ---------------- layout ---------------- */
@@ -1011,7 +1011,7 @@ body.touch .ct-touch { display: block; }
   #btn-edition::before { content: '‹'; font-size: 22px; }
   .save-status { font-size: 0; padding: 0 2px; }
   .save-status::before { font-size: 14px; }
-  .save-status.dirty::before { content: '●'; color: #ffd27a; }
+  .save-status.dirty::before, .save-status.later::before { content: '●'; color: #ffd27a; }
   #btn-export { padding: 5px 8px; }
   /* the guide is reached from the start screen and from the help (?) here: the header keeps its icons */
   #btn-guide { display: none; }

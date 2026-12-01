@@ -1251,7 +1251,9 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   akṣaras only, not dotted whole.
 - **Many sides at once.** This side is read in front of you, and the next ones (or the whole manuscript) in the
   background while you work: the status bar shows how far it has got, with **Stop**. When a new manuscript is
-  imported, Manuscribe offers to read it all this way. A side already proofread is left as it is in the background;
+  imported, Manuscribe offers to read it all this way. What is read is saved once a minute while it reads, and when
+  it ends (each save writes the whole transcription, too much to do after every side of a long manuscript); what you
+  type meanwhile is saved as always. A side already proofread is left as it is in the background;
   recognising it yourself asks first, and with your leave replaces its text with what is read (a backup of the
   project is kept first).
 - **The first recogniser reads the hands it learned from well and others poorly.** Newer models replace it through
@@ -1500,7 +1502,9 @@ lines may help train the models. At its foot, **About the pack** says what each 
 
 ## Saving and backups
 
-Your work is saved automatically in the browser on this computer, together with the PDF. Clearing
+Your work is saved automatically in the browser on this computer, together with the PDF: what you type or change
+within a second, and what recognition reads when it has finished, or, while it reads many sides, once a minute (the
+top bar says *Saving each minute*); leaving the page or the transcription saves at once what is waiting. Clearing
 the browser's data deletes it, and Safari clears the data of a website not visited for a while
 (not of an installed app), so keep it outside the browser too. The start screen says when it last was.
 

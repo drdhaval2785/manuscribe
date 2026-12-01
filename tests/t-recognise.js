@@ -749,14 +749,18 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       if (st.last && !st.bg) break;
       await sleep(200);
     }
-    const whole = await page.evaluate(() => {
+    const whole = await page.evaluate(async () => {
       const p = ME.App.project;
-      return { title: p.meta.title, sides: ME.App.entries.map((e) => ({ label: e.label, level: ME.Model.levelOf(p, e.label), proposed: Object.keys(((p.pages[e.label] || {}).proposed || {}).main || {}).length })),
+      // what was read is in the store when the reading ends (saved then, not after each side: App.changedLater)
+      const kept = await ME.Store.getProject(p.id);
+      const keptSides = ME.App.entries.filter((e) => Object.keys((((kept.pages || {})[e.label] || {}).proposed || {}).main || {}).length > 0).length;
+      return { keptSides, saveState: ME.App.saveState, title: p.meta.title, sides: ME.App.entries.map((e) => ({ label: e.label, level: ME.Model.levelOf(p, e.label), proposed: Object.keys(((p.pages[e.label] || {}).proposed || {}).main || {}).length })),
         bg: ME.RecogView.lastBackground && { total: ME.RecogView.lastBackground.total, done: ME.RecogView.lastBackground.done, error: ME.RecogView.lastBackground.error } };
     });
     T.check('offered after import, the whole manuscript is read: the first side now, the other in the background with its progress in the status bar, each side marked OCR',
       whole.title === 'Read whole' && whole.sides.length === 2 && whole.sides.every((x) => x.level === 'ocr' && x.proposed > 0) && sawStatus && whole.bg && whole.bg.done === 1 && whole.bg.total === 1 && !whole.bg.error,
       Object.assign({ sawStatus }, whole));
+    T.check('when the reading of the whole manuscript ends, all it read is saved in the browser (both sides\' lines in the store; the status bar: Saved)', whole.keptSides === 2 && whole.saveState === 'saved', { keptSides: whole.keptSides, saveState: whole.saveState });
 
     // ---- the layout, told from a dozen of the manuscript's sides before it is first read, and offered
     // the vote and what is offered, on counts made up for the purpose
