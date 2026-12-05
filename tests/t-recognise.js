@@ -208,11 +208,15 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       for (let k = 0; k < 80 && !(h.querySelector('[data-recog="pack"]') && !/^adapted-/.test(h.querySelector('[data-recog="pack"]').dataset.pack)); k++) await new Promise((r) => setTimeout(r, 100));
       out.want.back = { script: h.querySelector('[data-recog="want-script"]').value, pack: (h.querySelector('[data-recog="pack"]') || {}).dataset.pack, saved: ME.RecogPack.prefs().want };
       h.remove();
-      // the packs for a language and script: those made for it, else those of its script; the site's packs that name
-      // none read Sanskrit in Devanagari
-      const idx = { latest: 'c', packs: [{ id: 'a', created: '1' }, { id: 'b', created: '2', script: 'hi-Deva' }, { id: 'c', created: '3', script: 'he-Hebr' }, { id: 'd', created: '4', script: 'sa-Deva' }] };
+      // a script-wide Devanagari pack is shown for every Devanagari language without becoming a language option
+      const idx = { latest: 'c', packs: [{ id: 'a', created: '1' }, { id: 'b', created: '2', script: 'hi-Deva' },
+        { id: 'c', created: '3', script: 'he-Hebr' }, { id: 'd', created: '4', script: 'sa-Deva' },
+        { id: 'e', created: '5', script: 'deva-Deva' }] };
       const f = (w) => { const r = ME.RecogView.packsFor(idx, w); return [r.latest, (r.older || []).map((p) => p.id).join(''), r.sameLanguage].join(':'); };
-      out.packsFor = [f('sa-Deva'), f('mr-Deva'), f('he-Hebr'), f('ar-Arab')].join(' ');
+      out.packsFor = [f('sa-Deva'), f('hi-Deva'), f('mr-Deva'), f('ne-Deva'), f('he-Hebr'), f('ar-Arab')].join(' ');
+      const wideTags = ME.RecogView.offered(['deva-Deva']);
+      out.scriptWide = { tag: ME.RecogPack.tagOf({ script: 'deva-Deva' }),
+        languages: ME.RecogView.offeredLangs(wideTags), hindiScripts: ME.RecogView.offeredScripts(wideTags, 'hi') };
       return out;
     }, url, index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length - 1);
     const siteLangs = [...new Set(index.packs.map((p) => (p.script || 'sa-Deva').split('-')[0]))];
@@ -226,7 +230,12 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     if (has('he-Hebr') && has('he-Samr')) T.check('Hebrew chosen: its two scripts, the square script first, and its pack', panel.want.hebrew.scripts.join() === 'Hebr,Samr' && panel.want.hebrew.script === 'Hebr' && /hebr/.test(panel.want.hebrew.pack || ''), panel.want.hebrew);
     T.check('on a site whose packs read Sanskrit alone, Arabic chosen says that no pack there reads it and what they read, and is remembered; a pack of a language published since (Tibetan) is offered once the site is read; Sanskrit again brings the pack back',
       panel.want.none.none && panel.want.none.saved === 'ar-Arab' && panel.want.later.now && panel.want.later.kept && panel.want.back.script === 'Deva' && panel.want.back.pack === index.latest && panel.want.back.saved === 'sa-Deva', panel.want);
-    T.check('the packs for a language and script: those made for it, the newest first, else those of its script (Marathi: the Sanskrit and Hindi packs of Devanagari, newest first); none for Arabic', panel.packsFor === 'd:a:true d:ba:false c::true ::false', panel.packsFor);
+    T.check('the script-wide Devanagari pack is available for Sanskrit, Hindi, Marathi and Nepali without appearing as a language; exact-language packs remain available and scripts do not cross',
+      panel.packsFor === 'e:da:true e:b:true e:dba:true e:dba:true c::true ::false'
+      && panel.scriptWide.tag === 'deva-Deva'
+      && ['hi', 'mr', 'ne'].every((lang) => panel.scriptWide.languages.includes(lang))
+      && panel.scriptWide.hindiScripts.includes('Deva')
+      && !panel.scriptWide.languages.includes('deva'), { packsFor: panel.packsFor, scriptWide: panel.scriptWide });
     T.check('Settings shows the newest pack first, with its five parts, the runtime, segmenter and recogniser required, all installed (' + panel.total + ')',
       panel.pack === index.latest && panel.newest && panel.rows === 4 + (nLm ? 1 : 0) && panel.fixed.join() === 'runtime,segmenter,recogniser' && panel.button === 'Installed' && panel.total.includes((added.total / 1e6).toFixed(1) + ' MB'), panel);
     const ownPacks = index.packs.filter((p) => (p.script || 'sa-Deva') === 'sa-Deva').length;

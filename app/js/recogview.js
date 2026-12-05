@@ -1058,23 +1058,38 @@
   };
 
   /* ---------- the packs of the site, in Settings ---------- */
-  /* A pack reads one language in one script (its manifest's and its index entry's `script`, as sa-Deva). The packs
-     published before 0.13.7 name none in the index, and all read Sanskrit in Devanagari. Settings lists the packs of
-     the language and script chosen there; where none is made for that language, those of its script: the segmenter
-     and the recogniser go by the script, the language model and the word spacer by the language. */
-  const packTag = (entry) => (entry && RV.TAG.test(entry.script || '') ? entry.script : 'sa-Deva');
-  const tagName = (tag) => { const [l, s] = String(tag).split('-'); return ME.Langs ? ME.Langs.langName(l) + ' in ' + ME.Langs.scriptName(s) : tag; };
+  /* A pack reads one language in one script (its manifest's and its index entry's `script`, as sa-Deva), or a
+     script-wide model (`deva-Deva`). Settings lists the packs of the language and script chosen there; where none is
+     made for that language, those of its script: the segmenter and recogniser go by the script, the language model
+     and word spacer by the language. */
+  const packTag = (entry) => (entry && (entry.script === 'deva-Deva' || RV.TAG.test(entry.script || '')) ? entry.script : 'sa-Deva');
+  const tagName = (tag) => {
+    if (tag === 'deva-Deva') return 'Devanagari, any language';
+    const [l, s] = String(tag).split('-');
+    return ME.Langs ? ME.Langs.langName(l) + ' in ' + ME.Langs.scriptName(s) : tag;
+  };
   /* The language-script pairs the site's packs read (its index of 30 November 2026, Manuscribe 0.14.2). Settings ›
      Recognition offers these, not every language and script of ISO, so that its two lists hold what can be read; with
      them, those of the packs the site listed when it was last read (a pack published since: prefs.siteTags), those of
-     the packs in this browser, and the one chosen before. A pack of a new language or script is added here when it is
-     published. A manuscript of another language in one of these scripts is still read, by its script's pack. */
+     the packs in this browser, and the one chosen before. With a `deva-Deva` pack, it also offers Devanagari for the
+     languages whose own script is Devanagari and the Devanagari pairs in RV.SCRIPTS. A manuscript of another language
+     in one of these scripts is still read, by its script's pack. */
   RV.READ = ['sa-Deva', 'la-Latn', 'grc-Grek', 'cu-Cyrl', 'cu-Glag', 'ka-Geor', 'xcl-Armn', 'ar-Arab', 'he-Hebr', 'he-Samr',
     'syr-Syrc', 'gez-Ethi', 'ml-Mlym', 'ta-Taml', 'te-Telu', 'kn-Knda', 'th-Thai', 'km-Khmr', 'my-Mymr', 'ko-Kore', 'ja-Jpan', 'lzh-Hant'];
+  let devanagariTags;
+  const allDevanagariTags = () => {
+    if (!devanagariTags) {
+      const languages = ME.Langs.languages().filter(([lang]) => ME.Langs.ownScript(lang) === 'Deva').map(([lang]) => lang + '-Deva');
+      devanagariTags = [...new Set(RV.SCRIPTS.filter((t) => t.endsWith('-Deva')).concat(languages))];
+    }
+    return devanagariTags;
+  };
   RV.offered = function (extra) {
     const prefs = Pack().prefs();
     const all = RV.READ.concat(Array.isArray(prefs.siteTags) ? prefs.siteTags : [], extra || [], [prefs.want]);
-    return [...new Set(all.filter((t) => RV.TAG.test(t || '')))];
+    const offered = all.filter((t) => RV.TAG.test(t || ''));
+    if (all.includes('deva-Deva')) offered.push(...allDevanagariTags());
+    return [...new Set(offered)];
   };
   // the languages of those pairs, Sanskrit first and the others by name; the scripts of a language, its own first
   RV.offeredLangs = (tags) => {
@@ -1089,11 +1104,13 @@
   RV.packsFor = function (idx, want) {
     const [wl, ws] = String(want || 'sa-Deva').split('-');
     const all = (idx.packs || []).slice().sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')));
-    const script = all.filter((pk) => packTag(pk).split('-')[1] === ws), lang = script.filter((pk) => packTag(pk).split('-')[0] === wl);
-    const pool = lang.length ? lang : script;
+    const script = all.filter((pk) => packTag(pk).split('-')[1] === ws);
+    const lang = script.filter((pk) => packTag(pk).split('-')[0] === wl);
+    const scriptWide = script.filter((pk) => packTag(pk) === 'deva-Deva');
+    const pool = lang.length ? [...lang, ...scriptWide.filter((pk) => !lang.includes(pk))] : script;
     if (!pool.length) return { packs: [], latest: null, sameLanguage: false };
     const latest = pool.some((pk) => pk.id === idx.latest) ? idx.latest : pool[pool.length - 1].id;
-    return { packs: pool, latest, older: pool.filter((pk) => pk.id !== latest).reverse(), sameLanguage: !!lang.length };
+    return { packs: pool, latest, older: pool.filter((pk) => pk.id !== latest).reverse(), sameLanguage: !!lang.length || !!scriptWide.length };
   };
   const PART_LABEL = { runtime: 'ONNX Runtime Web', segmenter: 'Segmenter', recogniser: 'Recogniser', lm: 'Language model', spacer: 'Word spacer' };
   const PART_DOES = {
@@ -1227,7 +1244,9 @@
           const idx = await Pack().catalogue(url);
           // a pack of a language or script published since this Manuscribe: offered from now on
           const site = [...new Set((idx.packs || []).map(packTag))];
-          if (site.some((t) => !tags.includes(t))) {
+          const newPair = site.some((t) => RV.TAG.test(t) && !tags.includes(t));
+          const newScriptPack = site.includes('deva-Deva') && !(prefs.siteTags || []).includes('deva-Deva');
+          if (newPair || newScriptPack) {
             Pack().savePrefs({ siteTags: site });
             tags = RV.offered(all.map((r) => Pack().tagOf(r.manifest)));
             const keepS = wScript.value;

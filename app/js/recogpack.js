@@ -116,7 +116,8 @@
   /* A pack for each language and script. The Sanskrit pack keeps the names a single pack always had, so that the pack
      kept in a browser before 0.15 is read as it is. */
   const TAG0 = 'sa-Deva';
-  const tagOf = (m) => (m && /^[a-z]{2,3}-[A-Z][a-z]{3}$/.test(m.script || '') ? m.script : TAG0);
+  const SCRIPT_TAGS = { 'deva-Deva': 'Deva' };
+  const tagOf = (m) => (m && (m.script === 'deva-Deva' || /^[a-z]{2,3}-[A-Z][a-z]{3}$/.test(m.script || '')) ? m.script : TAG0);
   const metaId = (tag) => (!tag || tag === TAG0 ? 'installed' : 'installed:' + tag);
   const prefix = (tag) => (!tag || tag === TAG0 ? 'pack/' : 'pack:' + tag + '/');
   const getMeta = (tag) => tx('meta', 'readonly', (s) => s.get(metaId(tag)));
@@ -415,7 +416,10 @@
   // with the Sanskrit pack), else null
   async function installedFor(tag) {
     const all = await installedAll(), t = tag || TAG0, script = t.split('-')[1];
-    return all.find((r) => tagOf(r.manifest) === t) || all.find((r) => tagOf(r.manifest).split('-')[1] === script) || null;
+    return all.find((r) => tagOf(r.manifest) === t)
+      || all.find((r) => SCRIPT_TAGS[tagOf(r.manifest)] === script)
+      || all.find((r) => tagOf(r.manifest).split('-')[1] === script)
+      || null;
   }
 
   // forget the pack of that language and script; its files, but those another pack keeps (the runtime); every pack

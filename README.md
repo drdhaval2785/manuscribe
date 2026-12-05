@@ -1268,8 +1268,9 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   script, from those the packs read (Sanskrit in Devanagari first and chosen; Latin, Greek, Church Slavonic in
   Cyrillic and in Glagolitic, Georgian, Classical Armenian, Arabic, Hebrew in its square script and in Samaritan,
   Syriac, Geʽez, Malayalam, Tamil, Telugu, Kannada, Thai, Khmer, Burmese, Korean, Japanese and Literary Chinese), and
-  lists the site's packs for them. A pack published on the site since is offered once the site is read. The
-  segmenter and the recogniser go by the script, the language model and the word spacer by the language: a manuscript
+  lists the site's packs for them. A pack published on the site since is offered once the site is read. A
+  script-wide pack, such as PaddleOCR's Devanagari recogniser, is offered for every language written in that script.
+  The segmenter and recogniser go by the script, the language model and word spacer by the language: a manuscript
   in another language of one of these scripts (Hindi or Marathi in Devanagari, Persian in Arabic) is read by its
   script's pack, and where no pack is made for the language chosen, those of its script are offered, with the advice
   to leave out their language model and word spacer; where no pack on the site given reads the script, Settings says
