@@ -1192,16 +1192,19 @@ Manuscribe can also read a folio side itself, on your computer, with four models
 rows and blocks, a **line recogniser** for Devanagari manuscripts, a **language model** of how Sanskrit runs letter by
 letter, and a **word spacer** for Sanskrit. The last two may be left out.
 
-- **The recognition pack.** Settings › Recognition shows the site's newest pack in front, part by part, each with its
+- **The recognition pack.** Settings › Recognition shows the system-selected pack first, part by part, each with its
   size: ONNX Runtime Web, which runs the models (29 MB with WebGPU, 15 MB where the browser has none), the segmenter
   (8 MB) and the recogniser (8 MB), all three required, and the language model (22 MB) and the word spacer (13 MB),
   which may be left out (lines are then read letter by letter, or come unspaced) and fetched later; the total of the
   parts ticked is what is fetched (pack-20261128: 80 MB in all with WebGPU, 66 MB without the spacer). A file already
   in the browser with the same checksum is not fetched again, so the next pack fetches only the models that changed.
-  The older packs are under **Older models**. Every file is checked against the checksum its manifest gives, and kept
-  in this browser. The language model kept can be turned off there too. A pack can also be read from a folder on
-  disk: the site's folder, or a pack's folder alone, its runtime being the one already in the browser, or found in a
-  second folder (the site's `runtime/` folder, or ONNX Runtime Web's own `dist` folder, known by its checksums). Or
+  The system chooses the newest usable pack by default. Under **Other models**, **Use this pack** makes another the
+  preference for this language and script; **Use system default** clears that choice. Several packs can be kept for
+  the same language and script: installing one never overwrites another. Every file is checked against the checksum
+  its manifest gives before it is kept. The language model kept can be turned off there too. A pack can also be read
+  from a folder on disk: the site's folder, or a pack's folder alone, its runtime being the one already in the
+  browser, or found in a second folder (the site's `runtime/` folder, or ONNX Runtime Web's own `dist` folder, known by
+  its checksums). Or
   file by file, with **Choose model files…**: the pack's `manifest.json` and the models wanted; a part left out stays
   as this browser has it. Every file chosen is checked against that manifest, so the parts of two packs are never
   mixed.
@@ -1277,11 +1280,12 @@ letter, and a **word spacer** for Sanskrit. The last two may be left out.
   so. A pack for another script whose models read as those of a pack already made (Greek, as the Latin pack reads)
   needs no change to Manuscribe, only its publishing on a site of the same form; each pack names its language and
   script in the site's index, and the version of the pipeline it needs, so that a Manuscribe too old for it says so.
-- **A pack for each script, kept side by side.** A pack fetched for one language and script leaves the others in the
-  browser; Settings shows the pack of the language and script chosen, and lists the others kept, each with its own
-  **Remove**. A manuscript is read with the pack of its language and script (Manuscript tab), else with one of its
-  script (Old French with the Latin pack), else Manuscribe asks first, as before. Files two packs share (the runtime,
-  Manuscribe's segmenter) are kept once and not fetched again.
+- **Packs kept side by side.** Packs for different languages and scripts, and several packs for the same pair, stay in
+  the browser together. Settings shows the preferred pack for the language and script chosen; the system default is
+  the newest usable pack until you choose another. That preference is remembered separately for each pair. The other
+  installed packs are listed, each with its own **Remove**. A manuscript is read with its preferred installed pack,
+  else the system default, else another pack of its script (Old French with the Latin pack), else Manuscribe asks
+  first, as before. Files two packs share (the runtime, Manuscribe's segmenter) are not fetched again.
 - **Outside models.** A pack may hold a model someone else made and published, adapted for Manuscribe: the Latin
   pack's recogniser is CATMuS Medieval 1.6.0 (Old and Middle French, Latin, Spanish and Italian manuscripts, 8th–16th
   century; graphemic, its abbreviations not resolved), converted from kraken to ONNX. Such a model keeps its makers'
@@ -1500,8 +1504,9 @@ the print page and PDF, the Markdown, the reader and the LaTeX.
 | Notes without a placeholder | The list of types, `FR, HND, CSP` to begin with |
 
 **Recognition** is about this browser, as Interface is: the recognition pack (see
-[Recognition in this browser](#recognition-in-this-browser)): the site the packs come from, the newest pack with the
-parts to install ticked, **Older models**, **Read a pack from a folder…**; whether to read with the language model; how
+[Recognition in this browser](#recognition-in-this-browser)): the site the packs come from, the system-selected pack
+with parts to install ticked, **Other models** and preferred-pack choice, **Read a pack from a folder…**; whether to
+read with the language model; how
 the models run (as suits the browser: WebGPU where it has it, but WebAssembly in Safari; WebGPU in Safari too; or
 WebAssembly only); which letters the model was
 unsure of are marked (a slider, from 0, none, to 100 %); and whether to be asked, for each manuscript, if its corrected

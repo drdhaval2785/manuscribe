@@ -1108,9 +1108,12 @@
     const lang = script.filter((pk) => packTag(pk).split('-')[0] === wl);
     const scriptWide = script.filter((pk) => packTag(pk) === 'deva-Deva');
     const pool = lang.length ? [...lang, ...scriptWide.filter((pk) => !lang.includes(pk))] : script;
-    if (!pool.length) return { packs: [], latest: null, sameLanguage: false };
+    if (!pool.length) return { packs: [], latest: null, selected: null, preferred: false, sameLanguage: false };
     const latest = pool.some((pk) => pk.id === idx.latest) ? idx.latest : pool[pool.length - 1].id;
-    return { packs: pool, latest, older: pool.filter((pk) => pk.id !== latest).reverse(), sameLanguage: !!lang.length || !!scriptWide.length };
+    const prefs = Pack().prefs(), saved = prefs.packChoices && prefs.packChoices[want];
+    const selected = pool.some((pk) => pk.id === saved) ? saved : latest;
+    return { packs: pool, latest, selected, preferred: selected !== latest, older: pool.filter((pk) => pk.id !== selected).reverse(),
+      sameLanguage: !!lang.length || !!scriptWide.length };
   };
   const PART_LABEL = { runtime: 'ONNX Runtime Web', segmenter: 'Segmenter', recogniser: 'Recogniser', lm: 'Language model', spacer: 'Word spacer' };
   const PART_DOES = {
@@ -1126,16 +1129,20 @@
 
   // a pack of the site: its parts with their sizes, the required ones ticked for good, the optional ones as chosen;
   // what the parts ticked take in all and what of it is to be fetched; fetch(plan, the optional parts wanted)
-  function packCard(pl, m, fetch, newest) {
-    const card = U.el('div', { class: 'recog-pack' + (newest ? ' newest' : ''), 'data-recog': 'pack', 'data-pack': pl.pack });
+  function packCard(pl, m, fetch, choice, selectPack) {
+    const isDefault = pl.pack === choice.latest, isSelected = pl.pack === choice.selected;
+    const card = U.el('div', { class: 'recog-pack' + (isDefault ? ' newest' : ''), 'data-recog': 'pack', 'data-pack': pl.pack });
     const mine = !!m && m.pack === pl.pack && m.source === pl.source;
     const made = String(pl.manifest.created || (pl.entry && pl.entry.created) || '').slice(0, 10);
-    card.append(U.el('p', { class: 'recog-pack-head' }, U.el('strong', null, pl.pack), newest ? U.el('span', { class: 'recog-tag newest' }, 'newest') : null,
+    card.append(U.el('p', { class: 'recog-pack-head' }, U.el('strong', null, pl.pack),
+      isDefault ? U.el('span', { class: 'recog-tag newest' }, 'system default') : isSelected ? U.el('span', { class: 'recog-tag' }, 'preferred') : null,
       ' reads ' + tagName(pl.manifest.script || packTag(pl.entry)), made ? ' · made ' + made : '', mine ? ' · in this browser' : ''));
     if (pl.problem) { card.append(U.el('p', { class: 'help' }, 'Not for this Manuscribe: ' + pl.problem + '.')); return card; }
     const ticks = {};
     const total = U.el('p', { class: 'help', 'data-recog': 'pack-total' });
-    const btn = U.el('button', { class: 'btn small' + (newest ? ' primary' : ''), 'data-action': 'fetch-pack', onclick: () => fetch(pl, pl.parts.filter((pt) => !pt.required && ticks[pt.part].checked).map((pt) => pt.part)) });
+    const btn = U.el('button', { class: 'btn small' + (isSelected ? ' primary' : ''), 'data-action': 'fetch-pack', onclick: () => fetch(pl, pl.parts.filter((pt) => !pt.required && ticks[pt.part].checked).map((pt) => pt.part)) });
+    const select = U.el('button', { class: 'btn small ghost', 'data-action': 'choose-recog-pack', 'data-pack': pl.pack, disabled: isSelected,
+      onclick: () => selectPack(pl.pack) }, isSelected ? 'Selected' : 'Use this pack');
     const update = () => {
       const want = pl.parts.filter((pt) => ticks[pt.part].checked);
       const all = want.reduce((a, pt) => a + pt.bytes, 0), toFetch = want.reduce((a, pt) => a + pt.toFetch, 0);
@@ -1156,7 +1163,7 @@
         U.el('td', { class: 'num' }, MB(pt.bytes)),
         U.el('td', { class: 'help' }, here ? 'installed' : pt.kept ? 'in this browser already' : pt.toFetch < pt.bytes ? MB(pt.toFetch) + ' to fetch' : ''));
     });
-    card.append(U.el('table', { class: 'ed-table recog-parts' }, U.el('tbody', null, rows)), total, U.el('div', { class: 'btn-row' }, btn));
+    card.append(U.el('table', { class: 'ed-table recog-parts' }, U.el('tbody', null, rows)), total, U.el('div', { class: 'btn-row' }, btn, select));
     update();
     return card;
   }
@@ -1214,7 +1221,7 @@
       if (otherPacks.length) status.append(U.el('div', { class: 'recog-others', 'data-recog': 'other-packs' },
         U.el('p', { class: 'help' }, 'Also in this browser:'),
         U.el('ul', { class: 'help' }, otherPacks.map((r) => U.el('li', { 'data-pack': r.pack }, r.pack + ' · reads ' + tagName(Pack().tagOf(r.manifest)) + ' · ' + MB(r.bytes) + ' ',
-          U.el('button', { class: 'btn small ghost', 'data-action': 'remove-other-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack ' + r.pack + ' (' + tagName(Pack().tagOf(r.manifest)) + ') from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(Pack().tagOf(r.manifest)); draw(); } } }, 'Remove'))))));
+          U.el('button', { class: 'btn small ghost', 'data-action': 'remove-other-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack ' + r.pack + ' (' + tagName(Pack().tagOf(r.manifest)) + ') from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(Pack().tagOf(r.manifest), r.pack); draw(); } } }, 'Remove'))))));
       const src = U.el('input', { type: 'text', value: Pack().source(), 'aria-label': 'Site of the recognition packs', 'data-recog': 'source' });
       // the language and script of the manuscripts to read: those the packs read (RV.offered), Sanskrit in Devanagari
       // first and by default
@@ -1235,6 +1242,8 @@
       const done = (rec) => { bar.hidden = true; say.textContent = ''; U.toast('Recognition pack ' + rec.pack + ' installed in this browser' + (rec.fetched < rec.bytes ? ' (' + MB(rec.fetched) + ' fetched; the rest was here already)' : ''), 'ok'); RV.stop(); draw(); };
       const fail = (err) => { bar.hidden = true; say.textContent = ''; U.toast(err.message || String(err), 'err', 8000); };
       const fetchPack = (pl, want) => Pack().install(pl.source, pl.pack, progress, want).then(done, fail);
+      const installedForPlan = (pl) => all.find((r) => r.pack === pl.pack
+        && Pack().tagOf(r.manifest) === Pack().tagOf(pl.manifest)) || null;
       const check = async () => {
         list.innerHTML = '';
         const url = src.value.trim();
@@ -1254,23 +1263,39 @@
             fillScripts(keepS);
           }
           const want = wantTag(), mine = RV.packsFor(idx, want);
+          if (mine.latest) {
+            const defaults = Object.assign({}, Pack().prefs().packDefaults || {});
+            if (defaults[want] !== mine.latest) Pack().savePrefs({ packDefaults: Object.assign(defaults, { [want]: mine.latest }) });
+          }
           list.innerHTML = '';
           if (!mine.latest) {
             list.append(U.el('p', { class: 'help', 'data-recog': 'no-pack' }, 'No pack on this site reads ' + ME.Langs.scriptName(want.split('-')[1]) + ' yet. Packs for other languages and scripts can be published on any site of the same form: give its address above. The packs here read ' + [...new Set((idx.packs || []).map((pk) => tagName(packTag(pk))))].join(', ') + '.'));
             return;
           }
-          const newest = await Pack().plan(url, mine.latest, idx), older = mine.older;
+          const selected = await Pack().plan(url, mine.selected, idx), older = mine.older;
           if (!mine.sameLanguage) list.append(U.el('p', { class: 'help', 'data-recog': 'other-language' }, 'No pack here is made for ' + tagName(want) + '. These read ' + ME.Langs.scriptName(want.split('-')[1]) + ' but were made for another language: their segmenter and recogniser go by the script, and serve; their language model and word spacer are for that language, and are best left out.'));
-          list.append(packCard(newest, m, fetchPack, true));
+          const selectPack = (packId) => {
+            const choices = Object.assign({}, Pack().prefs().packChoices || {});
+            if (packId === mine.latest) delete choices[want]; else choices[want] = packId;
+            Pack().savePrefs({ packChoices: choices });
+            RV.stop();
+            draw();
+          };
+          if (mine.preferred) list.append(U.el('div', { class: 'btn-row' },
+            U.el('button', { class: 'btn small ghost', 'data-action': 'default-recog-pack', onclick: () => selectPack(mine.latest) }, 'Use system default')));
+          list.append(packCard(selected, installedForPlan(selected), fetchPack, mine, selectPack));
           if (older.length) {
-            const det = U.el('details', { class: 'recog-older', 'data-recog': 'older' }, U.el('summary', null, 'Older models (' + older.length + ')'));
+            const det = U.el('details', { class: 'recog-older', 'data-recog': 'older' }, U.el('summary', null, 'Other models (' + older.length + ')'));
             det.addEventListener('toggle', async () => {
               if (!det.open || det.dataset.read) return;
               det.dataset.read = '1';
               for (const pk of older) {
                 const slot = U.el('p', { class: 'help' }, pk.id + ': reading its manifest…');
                 det.append(slot);
-                try { slot.replaceWith(packCard(await Pack().plan(url, pk.id, idx), m, fetchPack, false)); } catch (err) { slot.textContent = pk.id + ': ' + (err.message || err); }
+                try {
+                  const pl = await Pack().plan(url, pk.id, idx);
+                  slot.replaceWith(packCard(pl, installedForPlan(pl), fetchPack, mine, selectPack));
+                } catch (err) { slot.textContent = pk.id + ': ' + (err.message || err); }
               }
             });
             list.append(det);
@@ -1328,7 +1353,7 @@
           U.el('button', { class: 'btn small', 'data-action': 'check-packs', onclick: check }, 'Read the site again'),
           U.el('button', { class: 'btn small ghost', onclick: () => fromFiles(false) }, 'Read a pack from a folder…'),
           U.el('button', { class: 'btn small ghost', 'data-action': 'pack-files', title: 'A pack’s manifest.json and the models you want from it (segmenter, recogniser, language model, word spacer): a part left out is kept if this browser has it already. Every file is checked against the manifest, so that the parts of two packs are never mixed', onclick: () => fromFiles(true) }, 'Choose model files…'),
-          m ? U.el('button', { class: 'btn small ghost', 'data-action': 'remove-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack ' + m.pack + ' (' + tagName(Pack().tagOf(m.manifest)) + ') from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(Pack().tagOf(m.manifest)); draw(); } } }, 'Remove') : null),
+          m ? U.el('button', { class: 'btn small ghost', 'data-action': 'remove-pack', onclick: async () => { if (await UI.confirm('Remove the recognition pack ' + m.pack + ' (' + tagName(Pack().tagOf(m.manifest)) + ') from this browser? Lines already proposed stay.', { ok: 'Remove', danger: true })) { RV.stop(); await Pack().remove(Pack().tagOf(m.manifest), m.pack); draw(); } } }, 'Remove') : null),
         list, bar, say,
         U.el('label', { class: 'field' }, U.el('span', null, 'How the models run'), backend),
         U.el('label', { class: 'field recog-doubt' }, U.el('span', null, 'Mark the letters the model was unsure of, in lines proposed and not yet changed or accepted: ', dOut), doubt),

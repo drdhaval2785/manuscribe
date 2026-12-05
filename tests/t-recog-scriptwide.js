@@ -18,8 +18,11 @@ const T = checks('script-wide Devanagari recognition pack selection');
       };
       ME.RecogPack.savePrefs({ siteTags: ['deva-Deva'] });
       const tags = ME.RecogView.offered();
+      const picks = ['sa-Deva', 'hi-Deva', 'mr-Deva', 'ne-Deva', 'he-Hebr'].map(pick);
+      ME.RecogPack.savePrefs({ packChoices: { 'sa-Deva': 'sa', 'hi-Deva': 'hi' } });
       return {
-        picks: ['sa-Deva', 'hi-Deva', 'mr-Deva', 'ne-Deva', 'he-Hebr'].map(pick),
+        picks,
+        preferred: ['sa-Deva', 'hi-Deva', 'mr-Deva'].map((tag) => ME.RecogView.packsFor(index, tag).selected),
         tag: ME.RecogPack.tagOf({ script: 'deva-Deva' }),
         languages: ME.RecogView.offeredLangs(tags),
         hindiScripts: ME.RecogView.offeredScripts(tags, 'hi'),
@@ -30,6 +33,8 @@ const T = checks('script-wide Devanagari recognition pack selection');
     T.check('the script-wide pack keeps its own tag; Hindi, Marathi and Nepali are selectable without a fake Deva language',
       result.tag === 'deva-Deva' && ['hi', 'mr', 'ne'].every((lang) => result.languages.includes(lang))
       && result.hindiScripts.includes('Deva') && !result.languages.includes('deva'), result);
+    T.check('a preferred model is remembered separately for each language-script pair; other languages keep the system default',
+      result.preferred.join() === 'sa,hi,wide', result.preferred);
   } finally {
     await browser.close();
     T.done(page);

@@ -52,12 +52,12 @@
    their weights); load() hands its files on, still compressed. A pack of pipeline version 3 may be an outside model
    adapted (manifest.origin "adapted", msocr/adapt.py): its recogniser's `prepare` and `decode` say how its lines are
    made ready and its output read, and a model's `fetch` names where its file is fetched from, where not the site.
-   Kept in IndexedDB (database manuscribe-recognition: files, meta), apart from the projects' own database: a pack for
-   each language and script (manifest.script, sa-Deva where a pack names none). The Sanskrit pack keeps the names it
-   always had (meta `installed`, files `pack/…`); another's are `installed:<tag>` and `pack:<tag>/…`; the runtime,
-   `runtime/…`, is shared, and a file one pack keeps with the same checksum is copied, not fetched again.
+   Kept in IndexedDB (database manuscribe-recognition: files, meta), apart from the projects' own database: every
+   installed pack has its own record and file prefix, so two models for one language and script stay side by side.
+   The first pack keeps the legacy names (`installed`, `pack/…` for Sanskrit); further packs use their tag and pack id.
+   The runtime, `runtime/…`, is shared, and same-checksum files are reused.
    installed(tag), load(tag), remove(tag) take the language and script (sa-Deva where none is given); installedAll()
-   -> every pack kept; installedFor(tag) -> the pack for that tag, else one of the same script, else null. */
+   -> every pack kept; installedFor(tag) -> the user's choice, the system default, or the newest installed fit. */
 (function (ME) {
   // pipeline 2: a pack may carry a language model; 3: a pack may be an outside model adapted, with its recipe; 4: its
   // segmenter may find lines as boxes (`kind` rtmdet-lines) and its recogniser read them with an attention decoder
@@ -113,14 +113,22 @@
       t.onabort = () => reject(t.error || new Error('not stored (is the disk full?)'));
     });
   }
-  /* A pack for each language and script. The Sanskrit pack keeps the names a single pack always had, so that the pack
-     kept in a browser before 0.15 is read as it is. */
+  /* The first pack of a tag keeps legacy names; subsequent packs get their own metadata id and file prefix. */
   const TAG0 = 'sa-Deva';
   const SCRIPT_TAGS = { 'deva-Deva': 'Deva' };
   const tagOf = (m) => (m && (m.script === 'deva-Deva' || /^[a-z]{2,3}-[A-Z][a-z]{3}$/.test(m.script || '')) ? m.script : TAG0);
-  const metaId = (tag) => (!tag || tag === TAG0 ? 'installed' : 'installed:' + tag);
-  const prefix = (tag) => (!tag || tag === TAG0 ? 'pack/' : 'pack:' + tag + '/');
-  const getMeta = (tag) => tx('meta', 'readonly', (s) => s.get(metaId(tag)));
+  const legacyMetaId = (tag) => (!tag || tag === TAG0 ? 'installed' : 'installed:' + tag);
+  const legacyPrefix = (tag) => (!tag || tag === TAG0 ? 'pack/' : 'pack:' + tag + '/');
+  const packMetaId = (tag, pack) => 'installed:' + tag + ':' + encodeURIComponent(pack);
+  const packPrefix = (tag, pack) => 'pack:' + tag + ':' + encodeURIComponent(pack) + '/';
+  const recordPrefix = (rec) => rec.prefix || legacyPrefix(tagOf(rec.manifest));
+  async function storageFor(tag, pack, old) {
+    if (old) return { id: old.id, prefix: recordPrefix(old) };
+    const sameTag = (await installedAll()).some((r) => tagOf(r.manifest) === tag);
+    return sameTag
+      ? { id: packMetaId(tag, pack), prefix: packPrefix(tag, pack) }
+      : { id: legacyMetaId(tag), prefix: legacyPrefix(tag) };
+  }
   const getFile = (key) => tx('files', 'readonly', (s) => s.get(key));
 
   /* ---------- checks ---------- */
@@ -166,13 +174,13 @@
 
   // a pack's parts as items to keep: [{part, required, items: [{key, name, sha256, bytes, path, runtime}]}], `path`
   // within the pack's folder, or the runtime's where `runtime`
-  function partItems(m, rtFiles) {
-    const parts = packParts(m), pre = prefix(tagOf(m));
+  function partItems(m, rtFiles, pre) {
+    const parts = packParts(m), prefix = pre || packPrefix(tagOf(m), m.pack);
     return PARTS.filter((k) => k === 'runtime' || parts[k]).map((k) => ({
       part: k, required: REQUIRED.includes(k),
       items: k === 'runtime'
         ? ['js', 'wasm'].map((x) => ({ key: 'runtime/' + x, name: rtFiles[x].file, sha256: rtFiles[x].sha256, bytes: rtFiles[x].bytes, path: rtFiles[x].file, runtime: true }))
-        : parts[k].map((f) => ({ key: pre + f.name, name: f.name, sha256: f.sha256, bytes: f.bytes, path: f.name, fetch: f.fetch || null })),
+        : parts[k].map((f) => ({ key: prefix + f.name, name: f.name, sha256: f.sha256, bytes: f.bytes, path: f.name, fetch: f.fetch || null })),
     }));
   }
 
@@ -185,7 +193,7 @@
   function keptParts(rec) {
     if (!rec) return [];
     const sizes = rec.sizes || {};
-    return partItems(rec.manifest, rec.runtime.files).map((p) => ({ part: p.part, required: p.required, kept: hasPart(rec, p.part),
+    return partItems(rec.manifest, rec.runtime.files, recordPrefix(rec)).map((p) => ({ part: p.part, required: hasPart(rec, p.part),
       bytes: p.items.reduce((a, it) => a + (sizes[it.key] || it.bytes || 0), 0) }));
   }
 
@@ -265,8 +273,9 @@
     if (!rt) return { pack: manifest.pack, entry, manifest, problem: problem || 'needs the runtime ' + rtId + ', which the site does not have', parts: [] };
     const v = await variant(), vname = rt.variants[v] ? v : 'wasm';
     const rtBase = new URL(slash(rt.path), url).href;
-    const sums = keptSums(await installed(tagOf(manifest))), anywhere = await keptAnywhere();
-    const parts = partItems(manifest, rt.variants[vname]).map((p) => {
+    const tag = tagOf(manifest), old = await installedPack(tag, manifest.pack), stored = await storageFor(tag, manifest.pack, old);
+    const sums = keptSums(old), anywhere = await keptAnywhere();
+    const parts = partItems(manifest, rt.variants[vname], stored.prefix).map((p) => {
       // (a `fetch` is an outside model's own address, or a path from the pack's folder to a file packs share)
       p.items.forEach((it) => { it.url = it.fetch ? new URL(it.fetch, base).href : (it.runtime ? rtBase : base) + it.path; });
       const bytes = p.items.reduce((a, it) => a + (it.bytes || 0), 0);
@@ -277,12 +286,13 @@
   }
 
   /* ---------- keeping ---------- */
-  // items: [{key, name, sha256, bytes, get: async (onBytes) -> ArrayBuffer}]: those not kept already with the same
-  // checksum are fetched and checked, all of them before any is kept; then the files the record names no more are let go
+  // items: [{key, name, sha256, bytes, get: async (onBytes) -> ArrayBuffer}]: all new files are fetched and checked
+  // before being stored; a failed check leaves every installed pack untouched
   async function keep(items, record, onProgress) {
     const tag = tagOf(record.manifest);
-    const old = await installed(tag), sums = keptSums(old), sizes = (old && old.sizes) || {};
-    const others = (await installedAll()).filter((r) => tagOf(r.manifest) !== tag);
+    const all = await installedAll(), old = all.find((r) => tagOf(r.manifest) === tag && r.pack === record.pack);
+    const stored = await storageFor(tag, record.pack, old), sums = keptSums(old), sizes = (old && old.sizes) || {};
+    const others = all.filter((r) => !old || r.id !== old.id);
     const anywhere = new Map();
     for (const r of others) for (const [k, h] of Object.entries(keptSums(r))) if (!anywhere.has(h)) anywhere.set(h, k);
     const fresh = items.filter((it) => sums[it.key] !== it.sha256);
@@ -321,7 +331,8 @@
     record.fetched = bufs.filter((b, k) => !anywhere.has(fresh[k].sha256)).reduce((a, b) => a + b.byteLength, 0);
     record.date = new Date().toISOString();
     record.script = tag;
-    await tx('meta', 'readwrite', (s) => s.put(Object.assign({ id: metaId(tag) }, record)));
+    record.prefix = stored.prefix;
+    await tx('meta', 'readwrite', (s) => s.put(Object.assign({ id: stored.id }, record)));
     return record;
   }
 
@@ -373,7 +384,7 @@
     const v = await variant();
     let want = rt && (rt.variants[v] && at(rt.dir + rt.variants[v].wasm.file) ? v : rt.variants.wasm && at(rt.dir + rt.variants.wasm.wasm.file) ? 'wasm' : null);
     let runtime = want ? { id: rtId, version: rt.version, licence: rt.licence, variant: want, files: rt.variants[want] } : null;
-    const old = await installed(tag);
+    const old = await installedPack(tag, best.m.pack), stored = await storageFor(tag, best.m.pack, old);
     // not among the files, but kept here (by this pack or another): nothing to read
     const withRt = (await installedAll()).find((r) => r.runtime && r.runtime.id === rtId && r.sums
         && r.sums['runtime/js'] === r.runtime.files.js.sha256 && r.sums['runtime/wasm'] === r.runtime.files.wasm.sha256);
@@ -386,7 +397,7 @@
       throw Object.assign(new Error('pack ' + best.m.pack + ' needs ' + name + ', which is neither among these files nor in this browser: choose its folder as well (runtime/' + rtId + ' in the site’s folder, or the dist folder of ONNX Runtime Web)'), { code: 'runtime' });
     }
     const sums = Object.assign({}, keptSums(withRt), keptSums(old));
-    const parts = partItems(best.m, runtime.files);
+    const parts = partItems(best.m, runtime.files, stored.prefix);
     const rtDir = rt ? rt.dir : '';
     // (a file the site keeps once for several packs, or another pack's segmenter: where its `fetch` points from the
     // pack's folder, among the files chosen)
@@ -406,31 +417,44 @@
     return keep(items, { pack: best.m.pack, manifest: best.m, runtime, source: 'files', parts: chosen.map((p) => p.part) }, onProgress);
   }
 
-  async function installed(tag) {
-    try { return (await getMeta(tag)) || null; } catch (e) { return null; }
-  }
   async function installedAll() {
     try { return (await tx('meta', 'readonly', (s) => s.getAll())) || []; } catch (e) { return []; }
   }
+  async function installedPack(tag, packId) {
+    return (await installedAll()).find((r) => tagOf(r.manifest) === tag && r.pack === packId) || null;
+  }
+  function selectedInstalled(all, tag) {
+    const t = tag || TAG0, script = t.split('-')[1], p = prefs();
+    const choices = p.packChoices && typeof p.packChoices === 'object' ? p.packChoices : {};
+    const defaults = p.packDefaults && typeof p.packDefaults === 'object' ? p.packDefaults : {};
+    const sameScript = all.filter((r) => tagOf(r.manifest).split('-')[1] === script);
+    for (const id of [choices[t], defaults[t]]) {
+      const chosen = id && sameScript.find((r) => r.pack === id);
+      if (chosen) return chosen;
+    }
+    const exact = sameScript.filter((r) => tagOf(r.manifest) === t);
+    const scriptWide = sameScript.filter((r) => SCRIPT_TAGS[tagOf(r.manifest)] === script);
+    const candidates = exact.length ? exact : scriptWide.length ? scriptWide : sameScript;
+    return candidates.sort((a, b) => String((a.manifest && a.manifest.created) || a.date || '').localeCompare(String((b.manifest && b.manifest.created) || b.date || ''))).pop() || null;
+  }
+  async function installed(tag) {
+    return selectedInstalled(await installedAll(), tag || TAG0);
+  }
   // the pack for a language and script: its own, else one of the same script (a Hindi manuscript in Devanagari read
-  // with the Sanskrit pack), else null
+  // with the Sanskrit pack); the selected pack is used when it is installed, else the newest relevant one
   async function installedFor(tag) {
-    const all = await installedAll(), t = tag || TAG0, script = t.split('-')[1];
-    return all.find((r) => tagOf(r.manifest) === t)
-      || all.find((r) => SCRIPT_TAGS[tagOf(r.manifest)] === script)
-      || all.find((r) => tagOf(r.manifest).split('-')[1] === script)
-      || null;
+    return selectedInstalled(await installedAll(), tag || TAG0);
   }
 
   // forget the pack of that language and script; its files, but those another pack keeps (the runtime); every pack
   // where `tag` is '*'
-  async function remove(tag) {
+  async function remove(tag, packId) {
     if (tag === '*') {
       await tx('files', 'readwrite', (s) => s.clear());
       await tx('meta', 'readwrite', (s) => s.clear());
       return null;
     }
-    const m = await installed(tag);
+    const m = packId ? await installedPack(tag, packId) : await installedFor(tag || TAG0);
     if (!m) return null;
     const used = new Set((await installedAll()).filter((r) => r.id !== m.id).flatMap((r) => r.keys || []));
     await tx('files', 'readwrite', (s) => { (m.keys || []).filter((k) => !used.has(k)).forEach((k) => s.delete(k)); });
@@ -442,7 +466,7 @@
   async function load(tag) {
     const m = tag ? await installedFor(tag) : await installed();
     if (!m) throw new Error('no recognition pack in this browser' + (tag ? ' for ' + tag : '') + ': Settings › Recognition fetches one');
-    const pre = prefix(tagOf(m.manifest));
+    const pre = recordPrefix(m);
     const get = async (key) => { const f = await getFile(key); if (!f) throw new Error('the recognition pack is incomplete (' + key + ' is missing): fetch it again'); return f.data; };
     const text = async (key) => new TextDecoder().decode(await get(key));
     const man = m.manifest, models = {}, spacer = hasPart(m, 'spacer') && !!man.models.spacer;
