@@ -23,6 +23,36 @@
 
   const builder = () => ({ dip: '', runs: [], gaps: [], lastLine: null });
 
+  function unreadProposal(fragment) {
+    const root = TEI.parse(fragment);
+    const gap = '<gap reason="not yet proofread" unit="line" quantity="1"/>';
+    if (!root) {
+      let at = 0, out = '';
+      for (const m of fragment.matchAll(/<x-marker\b[^>]*\/>/g)) {
+        if (TEI.hasContent(TEI.plainText(fragment.slice(at, m.index)))) out += gap;
+        out += m[0];
+        at = m.index + m[0].length;
+      }
+      if (TEI.hasContent(TEI.plainText(fragment.slice(at)))) out += gap;
+      return out;
+    }
+    let text = false, out = '';
+    const flush = () => { if (text) out += gap; text = false; };
+    const visit = (node) => {
+      for (const c of node.childNodes) {
+        if (c.nodeType === 3) { if (c.nodeValue.trim()) text = true; continue; }
+        if (c.nodeType !== 1) continue;
+        if (c.nodeName === 'x-marker') {
+          flush();
+          out += new XMLSerializer().serializeToString(c).replace(/ xmlns=""/g, '');
+        } else visit(c);
+      }
+    };
+    visit(root);
+    flush();
+    return out;
+  }
+
   /* Reads the lines of the given streams. -> {blocks: Map(id or null -> block), account, unreadable}
      quotes    the quotations marked (<quote>, as q-start / q-end markers): where each begins and ends in the text after
                correction, and from what work
@@ -57,7 +87,7 @@
         let fragment = (pg && pg.boxes && pg.boxes[box] && pg.boxes[box][i]) || '';
         // a proposed line not yet accepted is text not yet read: its markers stay, its words do not count
         const proposed = pg && pg.proposed && pg.proposed[box] && pg.proposed[box][i];
-        if (proposed && !proposed.accepted && TEI.hasContent(fragment)) fragment = (fragment.match(/<x-marker[^>]*\/>/g) || []).join('') + '<gap reason="not yet proofread" unit="line" quantity="1"/>';
+        if (proposed && !proposed.accepted && TEI.hasContent(fragment)) fragment = unreadProposal(fragment);
         const has = TEI.hasContent(fragment);
         const meta = pg && pg.lb && pg.lb[box] && pg.lb[box][i];
         const line = { key: label + '/' + box + '/' + i, label, box, i, brk: has && (carried || prev.open || (!!(meta && meta.brk) && !prev.rawSpaced)) };

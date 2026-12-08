@@ -29,7 +29,7 @@ const ALTO = `<?xml version="1.0" encoding="UTF-8"?>
   const T = checks('Optional assists');
   const { browser, page } = await launch('assists');
   const res = await page.evaluate(async (PAGE, ALTO) => {
-    const { HTR: H, Model, Tokens, Store, Export, Stemma: S } = ME;
+    const { HTR: H, Model, Tokens, Store, Export, Stemma: S, Edition, Collate } = ME;
     const out = [];
     const ok = (n, c, x) => out.push([n, !!c, x]);
     // reading the files
@@ -59,6 +59,42 @@ const ALTO = `<?xml version="1.0" encoding="UTF-8"?>
     ok('once accepted, it is', /second lime/.test(b.dip) && b.gaps.length === 1, b.dip);
     const st = H.stats(p)[0];
     ok('the error rate is measured on the corrected line', st.accepted === 1 && st.errors === 1 && Math.abs(st.cer - 1 / 11) < 1e-9, st);
+
+    // A proposed line may start and end a citation block on the same line.
+    const blocks = [
+      '<x-marker type="p-start" id="c1.1-0"/>introductory text<x-marker type="p-end"/>',
+      '<x-marker type="p-start" id="b1.1"/>base text<x-marker type="p-end"/>',
+      '<x-marker type="p-start" id="c1.1-1"/>commentary text<x-marker type="p-end"/>',
+    ];
+    const ed = Edition.create('Unaccepted blocks'), list = [];
+    for (const siglum of ['A', 'B']) {
+      const q = Model.upgrade(Model.newProject({ meta: { title: siglum, siglum, textLang: 'sa-Deva' }, layoutType: 'linear', lines: { main: blocks.length }, folios: {} }));
+      q.pages = { '1r': { boxes: { main: blocks.slice() }, proposed: { main: blocks.map(() => ({ accepted: false, src: 'ocr' })) }, level: 'ocr' } };
+      await Store.putProject(q);
+      const w = { siglum, projectId: q.id, streams: {} };
+      ed.witnesses.push(w); list.push({ w, p: q });
+    }
+    ed.trust = ['A', 'B'];
+    Edition.syncLayers(ed, list);
+    await Store.putEdition(ed);
+    await Collate.run(ed, list, 'L-b', {});
+    await Collate.run(ed, list, 'L-c', {});
+    const pending = await Promise.all(['c1.1-0', 'b1.1', 'c1.1-1'].map(async (id) => {
+      const work = id[0] === 'b' ? 'L-b' : 'L-c';
+      const rec = await Store.getCollation(Collate.keyOf(ed.id, work, id));
+      return rec && { id, words: (await Collate.summaries(ed.id)).get(rec.key).words, gaps: Object.values(rec.table.states).map((s) => s.gaps.length) };
+    }));
+    ok('unaccepted single-line blocks are retained as gaps, not lost past their end markers', pending.every((x) => x && x.words === 0 && x.gaps.every((n) => n === 1)), pending);
+    for (const { p } of list) { p.pages['1r'].proposed.main.forEach((x) => { x.accepted = true; }); p.modified++; await Store.putProject(p); }
+    await Collate.run(ed, list, 'L-b', { force: true });
+    await Collate.run(ed, list, 'L-c', { force: true });
+    const accepted = await Promise.all(['c1.1-0', 'b1.1', 'c1.1-1'].map(async (id) => {
+      const work = id[0] === 'b' ? 'L-b' : 'L-c';
+      const rec = await Store.getCollation(Collate.keyOf(ed.id, work, id));
+      return rec && (await Collate.summaries(ed.id)).get(rec.key).words;
+    }));
+    ok('accepted text in those blocks is collated as words', accepted.every((n) => n === 2), accepted);
+
     // in the TEI export
     const ex = Export.build(p, {});
     ok('the TEI header names the program, its model, version and date (and Manuscribe, which made the file)', /<appInfo>[\s\S]*<application ident="Transkribus" version="2" when="2026-10-02">\s*<label>Devanagari M1<\/label>/.test(ex.xml) && /<application ident="Manuscribe" version="[\d.]+">/.test(ex.xml), ex.xml.slice(ex.xml.indexOf('<encodingDesc'), ex.xml.indexOf('</encodingDesc>') + 15));
