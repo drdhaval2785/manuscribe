@@ -1175,9 +1175,9 @@ and for AI output the prompt, of which only a SHA-256 hash is kept.
   line is empty. A line proposed by another program shows dotted, with its source and confidence when you point at it;
   one read in this browser is marked letter by letter instead (below, *Doubtful akṣaras marked*).
 - **Read it, correct it, accept it** with Alt+Y (Ctrl+Alt+Y if that is your modifier); with Shift, every proposed line on the
-  folio side. Until it is accepted a proposed line is **not collated**: it counts as text not yet read, neither
-  agreeing nor differing. The TEI export names each program in the header (`<appInfo>`) and warns of lines not yet
-  accepted.
+  folio side. Acceptance records proofreading progress; it is not required for collation. Proposed text is compared as
+  it stands, and remains a reading whether or not you have accepted it. The TEI export names each program in the header
+  (`<appInfo>`) and warns of lines not yet accepted.
 - **Error rate:** what each line was when proposed is kept, so the Manuscript tab gives each source's character error
   rate on the lines you have corrected and accepted.
 - **Does it read, or remember?** A model that knows a famous text may write that text rather than the manuscript's.

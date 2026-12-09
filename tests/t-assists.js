@@ -1,4 +1,4 @@
-// The optional assists: recognised text brought in as proposed lines, never collated until accepted, with its error
+// The optional assists: recognised text brought in as proposed lines, collated whether accepted or not, with its error
 // rate measured on the corrected lines and a test of whether an AI source writes the text it remembers; NeighborNet
 // and coherence; and the edition in the shape of DTS 1.0.
 const { launch, sleep, checks, crashed } = require('./h');
@@ -49,14 +49,14 @@ const ALTO = `<?xml version="1.0" encoding="UTF-8"?>
     const placed = H.place(p, lines, { labels: ['1r'], boxes: ['main'], src: src.id });
     const box = p.pages['1r'].boxes.main;
     ok('typed lines are never replaced, and the rest keep their places', placed.placed === 3 && placed.skipped === 2 && box[0].startsWith('<x-marker') && box[1] === 'second line' && box[3].startsWith('typed fourth') && box[4] === 'fifth', { placed, box });
-    // not collated until accepted
+    // Proposed text remains part of collation until the editor changes it.
     const read = () => Tokens.read(p, ['main']).blocks.get('b1').pc;
     let b = read();
-    ok('a proposed line is not collated: it is text not yet read', !/second|third/.test(b.dip) && b.gaps.length === 2 && /typed first/.test(b.dip) && /typed fourth/.test(b.dip), b.dip);
+    ok('unaccepted proposed lines are collated as written, not as gaps', /typed first/.test(b.dip) && /second line/.test(b.dip) && /third line/.test(b.dip) && /typed fourth/.test(b.dip) && b.gaps.length === 0, b.dip);
     p.pages['1r'].boxes.main[1] = 'second lime';
     H.accept(p, '1r', 'main', 1);
     b = read();
-    ok('once accepted, it is', /second lime/.test(b.dip) && b.gaps.length === 1, b.dip);
+    ok('accepting a proposal does not change the text used for collation', /second lime/.test(b.dip) && /third line/.test(b.dip) && b.gaps.length === 0, b.dip);
     const st = H.stats(p)[0];
     ok('the error rate is measured on the corrected line', st.accepted === 1 && st.errors === 1 && Math.abs(st.cer - 1 / 11) < 1e-9, st);
 
@@ -69,7 +69,8 @@ const ALTO = `<?xml version="1.0" encoding="UTF-8"?>
     const ed = Edition.create('Unaccepted blocks'), list = [];
     for (const siglum of ['A', 'B']) {
       const q = Model.upgrade(Model.newProject({ meta: { title: siglum, siglum, textLang: 'sa-Deva' }, layoutType: 'linear', lines: { main: blocks.length }, folios: {} }));
-      q.pages = { '1r': { boxes: { main: blocks.slice() }, proposed: { main: blocks.map(() => ({ accepted: false, src: 'ocr' })) }, level: 'ocr' } };
+      const witnessBlocks = siglum === 'B' ? blocks.map((line) => line.replace('base text', 'base verse')) : blocks;
+      q.pages = { '1r': { boxes: { main: witnessBlocks }, proposed: { main: blocks.map(() => ({ accepted: false, src: 'ocr' })) }, level: 'ocr' } };
       await Store.putProject(q);
       const w = { siglum, projectId: q.id, streams: {} };
       ed.witnesses.push(w); list.push({ w, p: q });
@@ -82,18 +83,34 @@ const ALTO = `<?xml version="1.0" encoding="UTF-8"?>
     const pending = await Promise.all(['c1.1-0', 'b1.1', 'c1.1-1'].map(async (id) => {
       const work = id[0] === 'b' ? 'L-b' : 'L-c';
       const rec = await Store.getCollation(Collate.keyOf(ed.id, work, id));
-      return rec && { id, words: (await Collate.summaries(ed.id)).get(rec.key).words, gaps: Object.values(rec.table.states).map((s) => s.gaps.length) };
+      const summary = rec && (await Collate.summaries(ed.id)).get(rec.key);
+      return rec && { id, words: summary.words, differ: summary.differ, gaps: Object.values(rec.table.states).map((s) => s.gaps.length) };
     }));
-    ok('unaccepted single-line blocks are retained as gaps, not lost past their end markers', pending.every((x) => x && x.words === 0 && x.gaps.every((n) => n === 1)), pending);
+    ok('all unaccepted OCR blocks are collated as text, including a block contained on one line', pending.every((x) => x && x.words === 2 && x.gaps.every((n) => n === 0)) && pending.find((x) => x.id === 'b1.1').differ === 1, pending);
+    for (const id of ['c1.1-0', 'b1.1', 'c1.1-1']) {
+      const work = id[0] === 'b' ? 'L-b' : 'L-c';
+      const rec = await Store.getCollation(Collate.keyOf(ed.id, work, id));
+      rec.table.inputs = {};
+      rec.table.ncols = rec.table.tokens = 0;
+      rec.table.colIds = [];
+      rec.table.nextCol = 0;
+      for (const st of Object.values(rec.table.states)) Object.assign(st, { dip: '', from: [], n: [], cols: [], ignored: [], gaps: [], runs: [] });
+      await Store.putCollation(rec);
+    }
+    const refreshedB = await Collate.run(ed, list, 'L-b', {});
+    const refreshedC = await Collate.run(ed, list, 'L-c', {});
+    const refreshed = [...(await Collate.summaries(ed.id)).values()];
+    ok('Collate replaces cached zero-word tables with OCR text without forcing a re-alignment', refreshedB.done.includes('b1.1') && refreshedC.done.includes('c1.1-0') && refreshedC.done.includes('c1.1-1') && ['b1.1', 'c1.1-0', 'c1.1-1'].every((id) => refreshed.find((s) => s.unit === id).words === 2), refreshed);
     for (const { p } of list) { p.pages['1r'].proposed.main.forEach((x) => { x.accepted = true; }); p.modified++; await Store.putProject(p); }
-    await Collate.run(ed, list, 'L-b', { force: true });
-    await Collate.run(ed, list, 'L-c', { force: true });
+    await Collate.run(ed, list, 'L-b', {});
+    await Collate.run(ed, list, 'L-c', {});
     const accepted = await Promise.all(['c1.1-0', 'b1.1', 'c1.1-1'].map(async (id) => {
       const work = id[0] === 'b' ? 'L-b' : 'L-c';
       const rec = await Store.getCollation(Collate.keyOf(ed.id, work, id));
-      return rec && (await Collate.summaries(ed.id)).get(rec.key).words;
+      const summary = rec && (await Collate.summaries(ed.id)).get(rec.key);
+      return rec && { id, words: summary.words, differ: summary.differ };
     }));
-    ok('accepted text in those blocks is collated as words', accepted.every((n) => n === 2), accepted);
+    ok('accepting OCR proposals leaves the collation unchanged', accepted.every((x) => x && x.words === 2) && accepted.find((x) => x.id === 'b1.1').differ === 1, accepted);
 
     // in the TEI export
     const ex = Export.build(p, {});
