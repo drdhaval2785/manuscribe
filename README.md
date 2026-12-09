@@ -730,7 +730,8 @@ appears below, if the witness has its PDF here.
 - **Ties go to the witness you trust most.** Before the first collation you are asked to put the witnesses in order,
   most trusted first; **Collation settings…** in the Collate step changes it at any time, and nothing has to be aligned again.
 - **Only real differences are marked.** Readings that differ only in spelling the normalisation rules ignore, or only in
-  spacing and punctuation, count as one reading. A long compound with differences far apart is divided around them.
+  spacing and punctuation, count as one reading. In a long compound, only the differing akṣaras are marked; differences
+  separated by enough agreeing letters are shown as separate places.
 - **Your choice:** the buttons, or the keys 1 to 9, choose another reading. **Withdraw decision** (Delete) takes it back,
   and Undo works as everywhere. **Join with the next word** makes two words one place of variation.
 - **Go through** can be set to only the ties, or only the places you have not chosen yet.

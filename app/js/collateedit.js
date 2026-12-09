@@ -552,8 +552,9 @@
         spacing and punctuation, are one reading.
      2. If readings tie, the one with the most trusted witness wins. trust: sigla, most trusted first.
      A witness has one vote: before-correction text does not vote, and a witness whose text is lost here abstains.
-     Where a word is long and its differences far apart, it is divided, so that one difference does not
-     decide another. opts.agreeRun: how many agreeing letters divide it; opts.longWord: how many letters make it long. */
+     Long words are divided at the akṣara boundaries nearest their differences, keeping distant differences
+     separate. opts.agreeRun: how many agreeing letters separate differences; opts.longWord: how many letters
+     make a word long. */
   Edit.proposal = function (t, trust, opts) {
     Edit.ensure(t);
     const agreeRun = (opts && opts.agreeRun) || 6;
@@ -571,12 +572,13 @@
     const canStart = (c) => rows.every(({ st, g }) => g[c] < 0 || startsAksara(st, g[c]));
     const wordStarts = [];
     for (let c = 0; c < t.ncols; c++) if (cuts[c] && (c === 0 || t.cuts.add[t.colIds[c]] || canStart(c))) wordStarts.push(c);
-    const placeCut = (lo, hi) => { // somewhere among the agreeing columns lo..hi, near the middle
-      const mid = (lo + hi) >> 1;
-      for (let d = 0; d <= hi - lo; d++) {
-        for (const x of [mid + d, mid - d]) if (x >= lo && x <= hi && canStart(x) && !t.cuts.remove[t.colIds[x]]) return x;
-      }
-      return -1;
+    const beforeDifference = (c, a) => {
+      for (let x = c; x > a; x--) if (canStart(x)) return x;
+      return a;
+    };
+    const afterDifference = (c, z) => {
+      for (let x = c + 1; x < z; x++) if (canStart(x)) return x;
+      return z;
     };
     wordStarts.forEach((a, w) => {
       const z = w + 1 < wordStarts.length ? wordStarts[w + 1] : t.ncols; // the word is a..z-1
@@ -584,20 +586,32 @@
       if (z - a <= longWord) return;
       // words the editor joined into one place stay one place
       for (let c = a + 1; c < z; c++) if (t.cuts.remove[t.colIds[c]]) return;
-      // a long compound: agreeing stretches, its ends too, are set apart, so that a small difference stays small
-      let last = a - 1;
-      for (let c = a; c <= z; c++) {
-        if (c < z && !variant[c]) continue;
-        if (last >= a || c < z) {
-          if (c - last - 1 >= agreeRun) {
-            const cut = placeCut(last + 1 + (last >= a ? 2 : 0), c - (c < z ? 2 : 0));
-            if (cut > a) starts.push(cut);
-          }
-        }
-        last = c;
+      const differences = [];
+      for (let c = a; c < z; c++) {
+        if (!variant[c]) continue;
+        let to = c;
+        while (to + 1 < z && variant[to + 1]) to++;
+        const previous = differences[differences.length - 1];
+        if (previous && c - previous.to - 1 < agreeRun) previous.to = to;
+        else differences.push({ from: c, to });
+        c = to;
+      }
+      // If no akṣara boundary falls between nearby differences, they must remain one place.
+      for (let i = 0; i + 1 < differences.length;) {
+        if (afterDifference(differences[i].to, z) > beforeDifference(differences[i + 1].from, a)) {
+          differences[i].to = differences[i + 1].to;
+          differences.splice(i + 1, 1);
+        } else i++;
+      }
+      for (const d of differences) {
+        const before = beforeDifference(d.from, a);
+        const after = afterDifference(d.to, z);
+        if (before > a) starts.push(before);
+        if (after < z) starts.push(after);
       }
     });
     starts.sort((x, y) => x - y);
+    for (let i = starts.length - 1; i > 0; i--) if (starts[i] === starts[i - 1]) starts.splice(i, 1);
 
     const active = new Map(t.decisions.filter((d) => d.status === 'accepted').map((d) => [d.key, d]));
     const rivalsOf = new Map();
