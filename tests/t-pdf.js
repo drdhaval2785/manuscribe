@@ -58,7 +58,7 @@ const { launch, sleep, checks, importSample, WORK, exportVia, crashed } = requir
         const pg = makePage(...pageArgs), glyphs = pg.glyphs, page = ++pageNumber;
         pg.glyphs = function (gl, x, y, size, text, ...rest) {
           const w = glyphs.call(pg, gl, x, y, size, text, ...rest);
-          if (text.includes('तवि') || /^\d+(?:,\d+)*$/.test(text)) draws.push({ page, text, x, y, size, w });
+          if (text.includes('तवि') || text.includes('शुद्ध') || /^\d+(?:,\d+)*$/.test(text)) draws.push({ page, text, x, y, size, w });
           return w;
         };
         return pg;
@@ -80,10 +80,12 @@ const { launch, sleep, checks, importSample, WORK, exportVia, crashed } = requir
     const targetPage = r.layout.find((pg) => pg.markers.includes(marker))?.page;
     const word = draws.find((x) => x.page === targetPage && x.text.includes('तवि'));
     const sup = word && draws.find((x) => x.page === targetPage && x.text === number && Math.abs(x.y - (word.y - word.size * 0.38)) < 0.1);
+    const suffix = word && draws.find((x) => x.page === targetPage && x.y === word.y && x.x > word.x && x.text.includes('शुद्ध'));
     const font = ME.Shaper.font((await ME.Publish.font()).bytes);
     const prefix = word && word.text.slice(0, word.text.indexOf('तवि') + 'तवि'.length);
     const expected = word && word.x + font.width(prefix, { lang: 'sa' }) * word.size / font.upem + word.size * 0.04;
     ok('the PDF places the superscript immediately after the minimal reading, not at the word end', !!sup && Math.abs(sup.x - expected) < 0.5, { sup, expected, word });
+    ok('letters after an inline superscript start beyond the marker', !!suffix && suffix.x >= sup.x + sup.w + 0.5, { sup, suffix });
     // read it back
     const buf = new Uint8Array(await r.blob.arrayBuffer());
     ok('it is a PDF', String.fromCharCode(...buf.slice(0, 8)) === '%PDF-1.7' && /%%EOF\s*$/.test(String.fromCharCode(...buf.slice(-8))));

@@ -18,11 +18,23 @@
 
   // An atom: {t, size, rise, gap (space before it, in points), mark?}; a paragraph is a list of atoms.
   function makeLayout(font) {
-    const bare = (a) => font.width(a.t, { lang: 'sa' }) * a.size / font.upem;
+    const textWidth = (text, size) => font.width(text, { lang: 'sa' }) * size / font.upem;
+    const bare = (a) => {
+      const markers = (a.inline || []).filter((m) => m.sup).slice().sort((x, y) => x.at - y.at);
+      if (!markers.length) return textWidth(a.t, a.size);
+      let width = 0, at = 0;
+      for (const marker of markers) {
+        width += textWidth(a.t.slice(at, marker.at), a.size);
+        at = marker.at;
+      }
+      return width + textWidth(a.t.slice(at), a.size);
+    };
     // a word's note markers ride on it, raised and small, and are never parted from it
     const supSize = (a) => a.size * 0.62;
-    const supW = (a) => [a.sup, ...(a.inline || []).map((m) => m.sup)].filter(Boolean)
-      .reduce((w, s) => w + font.width(s) * supSize(a) / font.upem + a.size * 0.04, 0);
+    const endMarkerWidth = (a, s) => font.width(s) * supSize(a) / font.upem + a.size * 0.04;
+    const inlineAdvance = (a, s) => font.width(s) * supSize(a) / font.upem + a.size * 0.12;
+    const inlineWidth = (a) => (a.inline || []).filter((m) => m.sup).reduce((w, m) => w + inlineAdvance(a, m.sup), 0);
+    const supW = (a) => (a.sup ? endMarkerWidth(a, a.sup) : 0) + inlineWidth(a);
     const width = (a) => bare(a) + supW(a);
     const space = (size) => font.width(' ') * size / font.upem;
     // a word too long for the line is broken between letters, with a hyphen
@@ -30,8 +42,8 @@
       const parts = [];
       let cur = '', start = 0, pos = 0;
       const markerWidth = (from, to) => {
-        const marks = (a.inline || []).filter((m) => (m.at > from && m.at <= to) || (from === 0 && m.at === 0));
-        return marks.reduce((n, m) => n + (font.width(m.sup) * supSize(a) / font.upem + a.size * 0.04), 0)
+        const marks = (a.inline || []).filter((m) => m.sup && ((m.at > from && m.at <= to) || (from === 0 && m.at === 0)));
+        return marks.reduce((n, m) => n + inlineAdvance(a, m.sup), 0)
           + (to === a.t.length ? supW(Object.assign({}, a, { inline: [] })) : 0);
       };
       for (const g of graphemes(a.t)) {
@@ -108,7 +120,7 @@
       push(html.slice(last), false);
       return out;
     };
-    return { lines, words, rich, width, space, bare, supSize };
+    return { lines, words, rich, width, space, bare, supSize, inlineAdvance, inlineWidth };
   }
 
   /* ---------- the edited text of a block ---------- */
@@ -201,21 +213,33 @@
     let marks = [], noteAt = new Map(), wordAt = new Map();
     const draw = (atoms, x0, base, unit) => {
       for (const a of atoms) {
-        const t = a.t;
-        const gl = font.shape(t, { lang: 'sa' });
-        missing += gl.filter((g) => g.g === 0).length;
-        page.glyphs(gl, x0 + a.x, base - (a.rise || 0), a.size, t, colourOf(a));
+        const drawText = (t, x) => {
+          if (!t) return;
+          const gl = font.shape(t, { lang: 'sa' });
+          missing += gl.filter((g) => g.g === 0).length;
+          page.glyphs(gl, x, base - (a.rise || 0), a.size, t, colourOf(a));
+        };
         if (a.key) noteAt.set(a.key, { x1: x0 + a.x, x2: x0 + a.x + L.bare(a), y1: base - a.size, y2: base + a.size * 0.25 });
         if (unit && a.entries && a.entries.length) for (const ei of a.entries) if (!wordAt.has(unit + '#' + ei)) wordAt.set(unit + '#' + ei, { x1: x0 + a.x, x2: x0 + a.x + L.bare(a), y1: base - a.size, y2: base + a.size * 0.3 });
-        const drawSup = (sup, at, entries) => {
+        const drawSup = (sup, x, entries) => {
           const ss = L.supSize(a);
-          const before = at < a.t.length ? font.width(a.t.slice(0, at), { lang: 'sa' }) * a.size / font.upem : L.bare(a);
-          const x = x0 + a.x + before + a.size * 0.04;
-          page.glyphs(font.shape(sup), x, base - a.size * 0.38, ss, sup, ACCENT);
-          if (unit) marks.push({ keys: (entries || []).map((ei) => unit + '#' + ei), x1: x - 1, x2: x + font.width(sup) * ss / font.upem + 1, y1: base - a.size * 0.38 - ss, y2: base - a.size * 0.38 + ss * 0.3 });
+          const sx = x + a.size * 0.04;
+          page.glyphs(font.shape(sup), sx, base - a.size * 0.38, ss, sup, ACCENT);
+          if (unit) marks.push({ keys: (entries || []).map((ei) => unit + '#' + ei), x1: sx - 1, x2: sx + font.width(sup) * ss / font.upem + 1, y1: base - a.size * 0.38 - ss, y2: base - a.size * 0.38 + ss * 0.3 });
+          return L.inlineAdvance(a, sup);
         };
-        if (a.sup) drawSup(a.sup, a.t.length, a.endEntries || a.entries);
-        for (const marker of a.inline || []) if (marker.sup) drawSup(marker.sup, marker.at, marker.entries);
+        let textAt = 0, x = x0 + a.x;
+        const inline = (a.inline || []).filter((m) => m.sup).slice().sort((m, n) => m.at - n.at);
+        for (const marker of inline) {
+          const text = a.t.slice(textAt, marker.at);
+          drawText(text, x);
+          x += L.bare({ t: text, size: a.size });
+          x += drawSup(marker.sup, x, marker.entries);
+          textAt = marker.at;
+        }
+        const tail = a.t.slice(textAt);
+        drawText(tail, x);
+        if (a.sup) drawSup(a.sup, x + L.bare({ t: tail, size: a.size }), a.endEntries || a.entries);
         if (a.unsure) page.line(x0 + a.x, base + 2.5, x0 + a.x + L.bare(a), base + 2.5, 0.5, [1.5, 1.2]);
       }
     };
