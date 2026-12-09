@@ -305,6 +305,7 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
     }
 
     // ---- the pack read from a folder instead
+    const newestForScript = index.packs.filter((p) => p.script === 'sa-Deva').sort((a, b) => a.created.localeCompare(b.created)).pop();
     const fromFiles = await page.evaluate(async (url, files) => {
       const list = [];
       for (const rel of files) {
@@ -321,7 +322,8 @@ const sameSpaces = (got, want) => Object.keys(want).every((b) => got[b] && got[b
       walk('');
       return out;
     })());
-    T.check('the pack read from the site\'s folder chosen on disk (' + fromFiles.variant + ')', fromFiles.pack === index.latest && fromFiles.source === 'files', fromFiles);
+    T.check('the newest Devanagari pack read from the site\'s folder chosen on disk (' + fromFiles.variant + ')',
+      newestForScript && fromFiles.pack === newestForScript.id && fromFiles.source === 'files', fromFiles);
 
     // ---- a pack's folder and the runtime's apart: the runtime kept here, or ONNX Runtime Web's own dist folder
     const packDir = path.dirname(latestEntry.manifest), dist = path.join(__dirname, 'node_modules', 'onnxruntime-web', 'dist');

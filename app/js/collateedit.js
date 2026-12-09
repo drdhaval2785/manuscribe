@@ -523,6 +523,7 @@
   /* ---------- word by word: a proposed text ---------- */
 
   const NOT_LETTERS = /[\s।॥|.,;:!?()[\]'"“”‘’॰ऽ-]/g;
+  const WORD_SEPARATOR = /[\s।॥|.,;:!?()[\]'"“”‘’॰ऽ-]/;
   const VIRAMA = '्';
 
   // Does this token begin a written unit, so that a stretch of Devanagari can be cut before it?
@@ -546,6 +547,17 @@
     }
     return out + st.dip.slice(at, to);
   }
+
+  Edit.wordText = function (t, member) {
+    const st = t.states[member.label];
+    if (!st) return '';
+    const k = member.k1 <= member.k2 ? member.k1 : member.k2;
+    if (k < 0 || k >= st.from.length) return '';
+    let a = st.from[k], z = st.from[k];
+    while (a > 0 && !WORD_SEPARATOR.test(st.dip[a - 1])) a--;
+    while (z < st.dip.length && !WORD_SEPARATOR.test(st.dip[z])) z++;
+    return st.dip.slice(a, z);
+  };
 
   /* The block as words, each with what the witnesses read and which reading is proposed.
      1. The reading most witnesses have wins. Readings that differ only in ways the rules ignore, or only in

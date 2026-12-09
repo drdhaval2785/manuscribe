@@ -1358,7 +1358,9 @@
         const HELP = CollateView.DECISION_HELP;
         const rows = u.groups.map((g, gi) => {
           const n = metreOf ? metreOf.fit(g.form.text) : null;
-          const backing = support.for.get(g.form.text.trim()) || [];
+          const contexts = new Set(g.members.map((m) => ME.CollateEdit.wordText(table, m)).filter(Boolean));
+          const reading = g.form.text.trim();
+          const backing = Array.from(support.for).flatMap(([r, evs]) => r === reading || contexts.has(r) ? evs : []);
           const isWinner = g === winners;
           const members = g.members.map((m) => U.el('span', { class: 'link ct-wit', role: 'button', tabindex: '0', title: 'See this line in the scan', onclick: () => text.showScanOf(m), onkeydown: (e) => { if (e.key === 'Enter') text.showScanOf(m); } }, m.label + (m.layer === 'ac' ? ' (before correction)' : '')));
           return U.el('li', { class: isWinner ? 'win' : '' },

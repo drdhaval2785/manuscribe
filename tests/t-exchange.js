@@ -39,11 +39,12 @@ const SETUP = () => {
       const t = E.ensure((await T.rec(ed, unit)).table);
       return E.proposal(t, ed.trust).units.find((u) => u.groups.some((g) => g.form.text.trim() === text));
     },
-    async decide(ed, unit, text, who) {
+    async decide(ed, unit, word, who, siglum) {
       const rec = await T.rec(ed, unit);
       const t = E.ensure(rec.table);
-      const u = E.proposal(t, ed.trust).units.find((x) => x.groups.some((g) => g.form.text.trim() === text));
-      const g = u.groups.find((x) => x.form.text.trim() === text);
+      const p = E.proposal(t, ed.trust);
+      const u = p.units.find((x) => x.groups.some((g) => g.form.text.trim() === word || g.members.some((m) => E.wordText(t, m) === word)));
+      const g = u.groups.find((x) => x.form.text.trim() === word || (siglum && x.members.some((m) => m.label === siglum)));
       const quote = {};
       for (const gg of u.groups) for (const m of gg.members) quote[m.label] = m.text;
       E.perform(t, { op: 'decide', from: u.fromId, to: u.toId, type: 'selectio', label: g.form.label, quote, resp: who });
@@ -81,8 +82,8 @@ const SETUP = () => {
   await B.page.evaluate(async () => {
     ed.editor = 'Editor B';
     await T.editLine(ed, 'B', 'अनुगच्छति', 'अनुगच्छत्');
-    await T.decide(ed, 'm1', 'राम', 'Editor B');
-    await T.decide(ed, 'm1', 'अपि', 'Editor B');
+    await T.decide(ed, 'm1', 'राम', 'Editor B', 'B');
+    await T.decide(ed, 'm1', 'अपि', 'Editor B', 'B');
     ME.Layers.addEvidence(ed, { work: 'main', unit: 'm1', key: (await T.place(ed, 'm1', 'अपि')).key, reading: 'अपि', type: 'quotes', source: { label: 'Kosha' } });
     ed.apparatus = Object.assign({}, ed.apparatus, { polarity: 'positive' });
     await ME.Edition.save(ed);
@@ -90,8 +91,8 @@ const SETUP = () => {
   await A.page.evaluate(async () => {
     ed.editor = 'Editor A';
     await T.editLine(ed, 'C', 'वनं', 'वनम्');
-    await T.decide(ed, 'm1', 'च', 'Editor A');
-    await T.decide(ed, 'm1', 'लक्ष्मणश्च', 'Editor A');
+    await T.decide(ed, 'm1', 'च', 'Editor A', 'A');
+    await T.decide(ed, 'm1', 'लक्ष्मणश्च', 'Editor A', 'C');
     ed.apparatus = Object.assign({}, ed.apparatus, { polarity: 'negative' });
     await ME.Edition.save(ed);
   });
@@ -215,7 +216,7 @@ const SETUP = () => {
     const r = await X.compare(ed, mine, theirs);
     await X.merge(ed, mine, theirs, r);
     ed.github.lastCommit = got.head;
-    await T.decide(ed, 'm2', 'भरतो', 'Editor B');
+    await T.decide(ed, 'm2', 'भरतो', 'Editor B', 'C');
     const res = await G.push(ed, 'B decides in m2');
     out.push(['after fetching, B sends', res.changed >= 1, res]);
     return out;
@@ -223,7 +224,7 @@ const SETUP = () => {
   ok(await A.page.evaluate(async () => {
     const G = ME.GitHub, X = ME.Exchange;
     const out = [];
-    await T.decide(ed, 'm2', 'आगतः', 'Editor A');
+    await T.decide(ed, 'm2', 'आगतः', 'Editor A', 'A');
     try { await G.push(ed, 'From A'); out.push(['A, now behind, may not send', false]); } catch (e) { out.push(['A, now behind, may not send', !!e.behind, e.message]); }
     const mine = await X.mine(ed);
     const got = await G.fetch(ed.github, mine.files);

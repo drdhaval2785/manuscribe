@@ -202,9 +202,9 @@ const { launch, sleep, checks, crashed } = require('./h');
     return r;
   })();
   T.check('the reader shows the text alone at first: no apparatus, no block IDs', readerUse.first.app === false && !readerUse.first.panel && readerUse.first.ids === 0, readerUse.first);
-  T.check('the words with variant readings are underlined, dotted, so that a reader knows where to point', /underline/.test(readerUse.first.underline) && /dotted/.test(readerUse.first.underline), readerUse.first.underline);
-  T.check('pointing at a word shows its entry beside it', /आनन्दगिरे/.test(readerUse.hovered.pop || ''), readerUse.hovered.pop);
-  T.check('clicking it keeps the entry open in the panel at the side', /आनन्दगिरे/.test(readerUse.clicked.panel || '') && /\]/.test(readerUse.clicked.panel || ''), readerUse.clicked.panel);
+  T.check('the minimal variant spans are underlined, dotted, so that a reader knows where to point', /underline/.test(readerUse.first.underline) && /dotted/.test(readerUse.first.underline), readerUse.first.underline);
+  T.check('pointing at a minimal difference shows its entry beside it', /-रेः/.test(readerUse.hovered.pop || '') && /-रे C/.test(readerUse.hovered.pop || ''), readerUse.hovered.pop);
+  T.check('clicking the minimal difference keeps its entry open in the panel at the side', /-रेः/.test(readerUse.clicked.panel || '') && /-रे C/.test(readerUse.clicked.panel || '') && /\]/.test(readerUse.clicked.panel || ''), readerUse.clicked.panel);
   T.check('and the apparatus can be put under the text, as in print', readerUse.all.app === true);
   T.check('the reader has them in the same order, with the abbreviations', readerOk.join(' ') === 'c1-0[Ś] b1 r1-1[R] c1-1[Ś] ca1-1-1[CA] b2 c2-1[Ś] ca2-5-1[CA]', readerOk);
   // the direct PDF is laid out as the print page: the commentaries listed, each block with its [abbreviation]

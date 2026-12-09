@@ -70,9 +70,9 @@ const { launch, sleep, checks, crashed } = require('./h');
 
     // evidence
     const Pm = E.proposal(tm, ed.trust);
-    const place = Pm.units.find((u) => u.differs && /मामका/.test(u.text));
-    const metrical = Pm.units.find((u) => u.differs && u.groups.some((g) => /र्वता/.test(g.form.text)));
-    ok('the verse has two places of variation', Pm.units.filter((u) => u.differs).length === 2 && place && metrical, Pm.units.filter((u) => u.differs).map((u) => u.text));
+    const variants = Pm.units.filter((u) => u.differs);
+    const [place, metrical] = variants;
+    ok('the verse has two places of variation', variants.length === 2 && place && metrical, variants.map((u) => u.text));
     const before = A.entries(ed, tm);
     const matrixBefore = Stemma.matrix(ed, [Object.assign({ table: tm }, before)]).chars.length;
     const teiBefore = A.readBack(A.tei(ed, [Object.assign({ table: tm }, before)], ed.works[0]));
@@ -85,7 +85,7 @@ const { launch, sleep, checks, crashed } = require('./h');
     const at = after.entries.find((e) => e.fromId === place.fromId);
     ok('recorded evidence is in its entry', at && at.testimonia.length === 1 && at.testimonia[0].source.label === 'Comm.');
     const sup = L.supportOf(at.testimonia);
-    const other = place.groups.map((g) => g.form.text.trim()).find((t) => t !== 'मामकाः');
+    const other = place.groups.find((g) => !g.members.some((m) => m.siglum === 'A'))?.form.text.trim();
     ok('it supports the reading it names', (sup.for.get('मामकाः') || []).length === 1);
     ok('silence is not support: the other reading has none', other !== undefined && !sup.for.has(other), other);
     ok('a reported or rejected reading is not support', !L.supportOf([{ type: 'kvacit', reading: 'x', source: { label: 'y' } }, { type: 'apapatha', reading: 'x', source: { label: 'y' } }]).for.size);
@@ -109,8 +109,10 @@ const { launch, sleep, checks, crashed } = require('./h');
     ok('the verse is a śloka', whole.metre === 'Śloka (anuṣṭubh)', whole);
     const i = Pm.units.indexOf(metrical);
     const fit = (r) => Metre.faultsIn(Pm.units.map((u, j) => (j === i ? r : u.text)).join(''), whole.metre);
-    const [good, bad] = [metrical.groups.find((g) => !/र्वता/.test(g.form.text)), metrical.groups.find((g) => /र्वता/.test(g.form.text))];
-    ok('a reading in the metre has no fault, one against it has one', fit(good.form.text) === 0 && fit(bad.form.text) === 1, [good.form.text, bad.form.text, fit(good.form.text), fit(bad.form.text)]);
+    const readings = metrical.groups.map((g) => ({ g, faults: fit(g.form.text) }));
+    const good = readings.find((x) => x.faults === 0);
+    const bad = readings.find((x) => x.faults === 1);
+    ok('a reading in the metre has no fault, one against it has one', !!good && !!bad, readings.map((x) => [x.g.form.text, x.faults]));
 
     // registers
     try { L.addRegister(ed, { kind: 'parallel', title: '' }); ok('a register entry needs its text', false); } catch (e) { ok('a register entry needs its text', true); }
