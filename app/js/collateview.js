@@ -1201,24 +1201,40 @@
     const undoBtn = U.el('button', { class: 'btn small', title: 'Undo (Ctrl or Cmd+Z)', onclick: () => ui.undo() }, 'Undo');
     const redoBtn = U.el('button', { class: 'btn small', title: 'Redo (Ctrl or Cmd+Shift+Z)', onclick: () => ui.redo() }, 'Redo');
     // the blocks of the work, to go through them without closing the window
-    const blockIds = await (async () => {
-      const reg = Edition.register(ed, list)[workId];
+    const blockOrder = await (async () => {
       const sums = await Collate.summaries(ed.id);
-      return (reg ? reg.order : []).filter((id) => sums.has(Collate.keyOf(ed.id, workId, id)));
+      const regs = Edition.register(ed, list);
+      if (CollateView.work === CollateView.ALL) {
+        const layerWorks = ed.works.filter((w) => ME.LayerIds.codeOf(w.id)).map((w) => w.id);
+        const seen = new Set(), order = [];
+        const add = (work, id) => {
+          const key = work + '\u0000' + id;
+          if (layerWorks.includes(work) && !seen.has(key) && sums.has(Collate.keyOf(ed.id, work, id))) {
+            seen.add(key);
+            order.push({ work, id });
+          }
+        };
+        for (const x of Edition.manuscriptOrder(ed, list)) add(x.work, x.id);
+        for (const work of layerWorks) for (const id of (regs[work] ? regs[work].order : [])) add(work, id);
+        for (const sum of sums.values()) add(sum.work, sum.unit);
+        return order;
+      }
+      const reg = regs[workId];
+      return (reg ? reg.order : []).filter((id) => sums.has(Collate.keyOf(ed.id, workId, id))).map((id) => ({ work: workId, id }));
     })();
-    const at = blockIds.indexOf(table.unit);
+    const at = blockOrder.findIndex((x) => x.work === workId && x.id === table.unit);
     const goBlock = (d) => {
-      const id = blockIds[at + d];
-      if (!id) { U.toast(d > 0 ? 'This is the last block' : 'This is the first block'); return; }
-      CollateView.goNext = id;
+      const next = blockOrder[at + d];
+      if (!next) { U.toast(d > 0 ? 'This is the last block' : 'This is the first block'); return; }
+      CollateView.goNext = next;
       const close = body.closest('.modal') && body.closest('.modal').querySelector('.modal-foot .btn');
       if (close) close.click();
     };
     const prevBlock = U.el('button', { class: 'btn small', title: 'The block before ([)', disabled: at <= 0, dataset: { action: 'block-prev' }, onclick: () => goBlock(-1) }, '‹ Block');
-    const nextBlock = U.el('button', { class: 'btn small', title: 'The next block (])', disabled: at < 0 || at >= blockIds.length - 1, dataset: { action: 'block-next' }, onclick: () => goBlock(1) }, 'Block ›');
-    goBlock.has = (d) => !!blockIds[at + d];
+    const nextBlock = U.el('button', { class: 'btn small', title: 'The next block (])', disabled: at < 0 || at >= blockOrder.length - 1, dataset: { action: 'block-next' }, onclick: () => goBlock(1) }, 'Block ›');
+    goBlock.has = (d) => !!blockOrder[at + d];
     CollateView.goBlock = goBlock;
-    const reopen = () => { replaced = true; CollateView.goNext = table.unit; const b = body.closest('.modal') && body.closest('.modal').querySelector('.modal-foot .btn'); if (b) b.click(); };
+    const reopen = () => { replaced = true; CollateView.goNext = { work: workId, id: table.unit }; const b = body.closest('.modal') && body.closest('.modal').querySelector('.modal-foot .btn'); if (b) b.click(); };
     const againBtn = !ME.Features.on('alignMore') || ed.witnesses.length < 2 ? null : U.el('button', { class: 'btn small', title: 'Line up this block again, by another method if you wish. What you have corrected stays.', dataset: { action: 'line-up-again' }, onclick: async () => {
       await saveNow();
       CollateView.lineUpAgain(ed, list, workId, table, reopen);
@@ -1429,6 +1445,10 @@
         for (const [label, t] of reads) { const k = t.trim(); if (!byText.has(k)) byText.set(k, []); byText.get(k).push(label); }
         const decided = units.filter((u) => u.decision).length;
         const proposed = units.map((u) => u.text).join('').replace(/[\s।॥|]+$/, '').trim();
+        const all = text.proposal.units;
+        let first = lo;
+        while (first > 0 && !all[first].wordStart) first--;
+        const wordCount = all.slice(first, hi + 1).filter((u) => u.wordStart).length;
         const apply = (x) => {
           text.range = null;
           text.sel = { fromId: units[0].fromId };
@@ -1439,7 +1459,7 @@
         textPanel.innerHTML = '';
         if (ME.Device && ME.Device.narrow()) setTimeout(() => textPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
         textPanel.append(...[
-          U.el('div', { class: 'ct-settled' }, units.length + ' words chosen, to be emended as one place. Drag, or Shift+click, to change the stretch; Esc to leave it.'),
+          U.el('div', { class: 'ct-settled' }, wordCount + ' words chosen, to be emended as one place. Drag, or Shift+click, to change the stretch; Esc to leave it.'),
           decided ? U.el('div', { class: 'nv-warn' }, 'Your decisions on ' + decided + ' of these words give way to this one; withdrawing it brings them back.') : null,
           U.el('ol', { class: 'ct-readings' }, [...byText].map(([t, labels]) => U.el('li', null, U.el('span', { class: 'ct-reading' }, t || '(omits)'), ' ', U.el('span', { class: 'help' }, labels.join(' '))))),
           U.el('div', { class: 'ct-decide' }, fields.group),
@@ -1699,7 +1719,7 @@
     await saveNow();
     CollateView.lastOpen = null;
     // on to another block, in a new window
-    if (CollateView.goNext) { const id = CollateView.goNext; CollateView.goNext = null; return CollateView.open(ed, list, workId, id, redraw); }
+    if (CollateView.goNext) { const next = CollateView.goNext; CollateView.goNext = null; return CollateView.open(ed, list, next.work, next.id, redraw); }
     if (redraw) redraw();
   };
 

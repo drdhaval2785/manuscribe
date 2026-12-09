@@ -730,8 +730,8 @@ appears below, if the witness has its PDF here.
 - **Ties go to the witness you trust most.** Before the first collation you are asked to put the witnesses in order,
   most trusted first; **Collation settings…** in the Collate step changes it at any time, and nothing has to be aligned again.
 - **Only real differences are marked.** Readings that differ only in spelling the normalisation rules ignore, or only in
-  spacing and punctuation, count as one reading. In a long compound, only the differing akṣaras are marked; differences
-  separated by enough agreeing letters are shown as separate places.
+  spacing and punctuation, count as one reading. A word is split at akṣara boundaries nearest its differing letters,
+  even when it is short; differences in a long compound separated by enough agreeing letters are shown as separate places.
 - **Your choice:** the buttons, or the keys 1 to 9, choose another reading. **Withdraw decision** (Delete) takes it back,
   and Undo works as everywhere. **Join with the next word** makes two words one place of variation.
 - **Go through** can be set to only the ties, or only the places you have not chosen yet.
@@ -754,7 +754,8 @@ come back if you withdraw it. Esc leaves the stretch.
 - **The keys are shown above the text,** and work as soon as the window opens: ↓ or N to the next place to decide, ↑
   or P back, A to accept, 1 to 9 to choose, E to emend, Delete to withdraw, ] and [ for the next and previous block.
   ↓ after the last place of a block goes on to the first place of the next, and ↑ before the first back to the last
-  of the block before, so that a whole work can be gone through from the keyboard.
+  of the block before, so that a whole work can be gone through from the keyboard. In **All layers**, the block
+  buttons and keys follow manuscript order across the layers, including base-text blocks between commentary blocks.
   A bar beside the counts shows how many of the places where the witnesses differ you have decided; the Collate
   step shows the same bar for every block, so that you can see what is still to go through.
 - **Choose a reading** with its button or the keys 1 to 9; **Accept** (A) makes the proposed one yours, and
@@ -1637,7 +1638,7 @@ app/js/
   fontlib.js            a font for every script: which one, fetched once and kept, cut to the glyphs used
   shaper.js             HarfBuzz text shaping, from WebAssembly, for the PDF
   pdfwrite.js           a small PDF writer: shaped glyphs in an embedded font, searchable
-  typeset.js            the print edition as a PDF: pages, numbered lines, the apparatus at the foot
+  typeset.js            the print edition as a PDF: pages, numbered lines, inline apparatus markers and notes at the foot
   ui.js                 dialogs and forms
   langs.js              every language (ISO 639) and script (ISO 15924), with their names (tools/langs.mjs writes them)
   pdfview.js            the PDF pane and calibration

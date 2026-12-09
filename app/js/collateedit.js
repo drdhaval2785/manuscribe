@@ -552,13 +552,11 @@
         spacing and punctuation, are one reading.
      2. If readings tie, the one with the most trusted witness wins. trust: sigla, most trusted first.
      A witness has one vote: before-correction text does not vote, and a witness whose text is lost here abstains.
-     Long words are divided at the akṣara boundaries nearest their differences, keeping distant differences
-     separate. opts.agreeRun: how many agreeing letters separate differences; opts.longWord: how many letters
-     make a word long. */
+     Words are divided at the akṣara boundaries nearest their differences, keeping distant differences separate.
+     opts.agreeRun: how many agreeing letters separate differences. */
   Edit.proposal = function (t, trust, opts) {
     Edit.ensure(t);
     const agreeRun = (opts && opts.agreeRun) || 6;
-    const longWord = (opts && opts.longWord) || 16;
     const rank = new Map((trust || []).map((s, i) => [s, i]));
     const rankOf = (s) => (rank.has(s) ? rank.get(s) : rank.size + 1);
     const grid = Collate.grid(t);
@@ -583,7 +581,6 @@
     wordStarts.forEach((a, w) => {
       const z = w + 1 < wordStarts.length ? wordStarts[w + 1] : t.ncols; // the word is a..z-1
       starts.push(a);
-      if (z - a <= longWord) return;
       // words the editor joined into one place stay one place
       for (let c = a + 1; c < z; c++) if (t.cuts.remove[t.colIds[c]]) return;
       const differences = [];
@@ -612,6 +609,7 @@
     });
     starts.sort((x, y) => x - y);
     for (let i = starts.length - 1; i > 0; i--) if (starts[i] === starts[i - 1]) starts.splice(i, 1);
+    const wordStartSet = new Set(wordStarts);
 
     const active = new Map(t.decisions.filter((d) => d.status === 'accepted').map((d) => [d.key, d]));
     const rivalsOf = new Map();
@@ -690,7 +688,7 @@
         winner = null;
       }
       units.push({
-        from: a, to: z, fromId: t.colIds[a], toId: t.colIds[z], key, decided, differs: voting.length > 1, others, decision, review,
+        from: a, to: z, fromId: t.colIds[a], toId: t.colIds[z], wordStart: wordStartSet.has(a), key, decided, differs: voting.length > 1, others, decision, review,
         text, form: winner ? winner.form.label : null, reading: winner ? winner.form.n : '', winner, groups: voting.concat(groups.filter((g) => !g.votes)), missing, total,
       });
     });

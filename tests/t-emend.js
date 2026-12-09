@@ -62,10 +62,10 @@ const { launch, sleep, checks, crashed } = require('./h');
   // several words as one place: click the first, Shift+click the last
   const count = () => page.evaluate(() => document.querySelector('.cv-count').textContent);
   await word('समवेता');
-  await page.evaluate(() => { const el = [...document.querySelectorAll('.ct-text .ct-u')].find((x) => /युयुत्सव/.test(x.textContent)); el.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })); });
+  await page.evaluate(() => { const el = [...document.querySelectorAll('.ct-text .ct-u')].filter((x) => /व/.test(x.textContent)).pop(); el.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })); });
   await sleep(200);
   const range = await page.evaluate(() => ({ sel: [...document.querySelectorAll('.ct-text .ct-u.sel')].map((x) => x.textContent.trim()), panel: document.querySelector('.ct-panel').innerText, value: document.querySelector('.ct-panel .ct-emend').value }));
-  T.check('Shift+click chooses a stretch of words, with what each witness reads over all of it', range.sel.length === 2 && /2 words chosen/.test(range.panel) && /समवेता युयुत्सवः/.test(range.panel) && /समवेता युयुत्सवाः/.test(range.panel), range);
+  T.check('Shift+click chooses a stretch of words, with what each witness reads over all of it', range.sel.length >= 2 && /2 words chosen/.test(range.panel) && /समवेता युयुत्सवः/.test(range.panel) && /समवेता युयुत्सवाः/.test(range.panel), range);
   T.check('and offers the proposed text to correct', /^समवेता युयुत्सवः$/.test(range.value), range.value);
   // typed as a transcription is: Harvard-Kyoto into Devanagari
   const typing = await page.evaluate(() => { const t = document.querySelector('.ct-panel .ct-typing'); if (!t) return null; t.value = 'hk-deva'; t.dispatchEvent(new Event('change')); return true; });
@@ -105,9 +105,9 @@ const { launch, sleep, checks, crashed } = require('./h');
   await page.evaluate(() => document.querySelector('.ct-text').focus());
   await page.keyboard.press('Delete'); await sleep(600);
   const apart = await page.evaluate(() => [...document.querySelectorAll('.ct-text .ct-u')].map((x) => x.textContent.trim()));
-  T.check('Delete withdraws it, and the words are separate places again', apart.includes('समवेता') && apart.some((x) => /^युयुत्सवः/.test(x)) && /1 decision/.test(await count()), apart);
+  T.check('Delete withdraws it, and the words are separate places again', apart.includes('समवेता') && apart.some((x) => /^युयुत्स/.test(x)) && apart.some((x) => /^वः/.test(x)) && /1 decision/.test(await count()), apart);
   // withdrawing an accepted reading
-  await page.evaluate(() => [...document.querySelectorAll('.ct-text .ct-u')].find((x) => /^युयुत्सवः/.test(x.textContent.trim())).click());
+  await page.evaluate(() => [...document.querySelectorAll('.ct-text .ct-u')].find((x) => /^वः/.test(x.textContent.trim())).click());
   await page.evaluate(() => [...document.querySelectorAll('.ct-panel .btn')].find((b) => b.textContent === 'Accept').click());
   await sleep(400);
   const accepted = await count();

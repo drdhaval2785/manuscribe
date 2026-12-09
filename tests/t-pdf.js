@@ -23,6 +23,9 @@ const { launch, sleep, checks, importSample, WORK, exportVia, crashed } = requir
         texts[s].push('<x-marker type="p-start" id="b' + k + '"/>' + w.join(' ') + ' ॥ ' + k + ' ॥<x-marker type="p-end"/>');
       }
     }
+    const compound = 'त्कारकारिशास्त्रप्रकरविस्मायितविशुद्धबुद्ध्यृद्धिमहर्द्धिकानेकच्छे';
+    const compoundVariant = 'त्कारकारिशास्त्रप्रकरविस्मायित्विशुद्धबुद्ध्यृद्धिमहर्द्धिकानेकच्छे';
+    for (const s of Object.keys(texts)) texts[s].push('<x-marker type="p-start" id="b41"/>' + (s === 'C' ? compoundVariant : compound) + compound + compound + '<x-marker type="p-end"/>');
     const ed = Edition.create('Rāmāyaṇa-like');
     ed.editor = 'Editor';
     const list = [];
@@ -47,7 +50,23 @@ const { launch, sleep, checks, importSample, WORK, exportVia, crashed } = requir
     await Collate.saveTable(ed, rec);
     const works = await ME.Release.works(ed, list);
     const t0 = performance.now();
-    const r = await ME.Typeset.pdf(ed, list, works[0].built);
+    const writer = ME.PDFWriter.doc, draws = [];
+    ME.PDFWriter.doc = (...args) => {
+      const doc = writer(...args), makePage = doc.page;
+      let pageNumber = 0;
+      doc.page = (...pageArgs) => {
+        const pg = makePage(...pageArgs), glyphs = pg.glyphs, page = ++pageNumber;
+        pg.glyphs = function (gl, x, y, size, text, ...rest) {
+          const w = glyphs.call(pg, gl, x, y, size, text, ...rest);
+          if (text.includes('तवि') || /^\d+(?:,\d+)*$/.test(text)) draws.push({ page, text, x, y, size, w });
+          return w;
+        };
+        return pg;
+      };
+      return doc;
+    };
+    let r;
+    try { r = await ME.Typeset.pdf(ed, list, works[0].built); } finally { ME.PDFWriter.doc = writer; }
     const ms = performance.now() - t0;
     ok('a PDF of ' + r.pages + ' pages, in ' + Math.round(ms) + ' ms', r.pages >= 4 && ms < 20000, { pages: r.pages, ms });
     ok('every glyph is in the font', r.missing === 0, r.missing);
@@ -56,6 +75,15 @@ const { launch, sleep, checks, importSample, WORK, exportVia, crashed } = requir
     ok('every note is on the page of its line', strays.length === 0 && r.layout.reduce((a, pg) => a + pg.notes.length, 0) > 40, strays.slice(0, 5));
     ok('the text never runs into its notes, nor past the margin', r.layout.every((pg) => pg.bodyEnd <= pg.footTop + 1 && pg.footTop <= pg.limit), r.layout.filter((pg) => pg.bodyEnd > pg.footTop + 1).map((pg) => [pg.page, pg.bodyEnd, pg.footTop]));
     ok('every line of every block is set once', r.layout.flatMap((pg) => pg.lines).length === new Set(r.layout.flatMap((pg) => pg.lines)).size);
+    const marker = r.layout.flatMap((pg) => pg.markers).find((x) => x.startsWith('b41#'));
+    const number = marker && marker.split('#')[1];
+    const targetPage = r.layout.find((pg) => pg.markers.includes(marker))?.page;
+    const word = draws.find((x) => x.page === targetPage && x.text.includes('तवि'));
+    const sup = word && draws.find((x) => x.page === targetPage && x.text === number && Math.abs(x.y - (word.y - word.size * 0.38)) < 0.1);
+    const font = ME.Shaper.font((await ME.Publish.font()).bytes);
+    const prefix = word && word.text.slice(0, word.text.indexOf('तवि') + 'तवि'.length);
+    const expected = word && word.x + font.width(prefix, { lang: 'sa' }) * word.size / font.upem + word.size * 0.04;
+    ok('the PDF places the superscript immediately after the minimal reading, not at the word end', !!sup && Math.abs(sup.x - expected) < 0.5, { sup, expected, word });
     // read it back
     const buf = new Uint8Array(await r.blob.arrayBuffer());
     ok('it is a PDF', String.fromCharCode(...buf.slice(0, 8)) === '%PDF-1.7' && /%%EOF\s*$/.test(String.fromCharCode(...buf.slice(-8))));

@@ -21,18 +21,41 @@
     const bare = (a) => font.width(a.t, { lang: 'sa' }) * a.size / font.upem;
     // a word's note markers ride on it, raised and small, and are never parted from it
     const supSize = (a) => a.size * 0.62;
-    const supW = (a) => (a.sup ? font.width(a.sup) * supSize(a) / font.upem + a.size * 0.04 : 0);
+    const supW = (a) => [a.sup, ...(a.inline || []).map((m) => m.sup)].filter(Boolean)
+      .reduce((w, s) => w + font.width(s) * supSize(a) / font.upem + a.size * 0.04, 0);
     const width = (a) => bare(a) + supW(a);
     const space = (size) => font.width(' ') * size / font.upem;
     // a word too long for the line is broken between letters, with a hyphen
     function split(a, w) {
       const parts = [];
-      let cur = '';
+      let cur = '', start = 0, pos = 0;
+      const markerWidth = (from, to) => {
+        const marks = (a.inline || []).filter((m) => (m.at > from && m.at <= to) || (from === 0 && m.at === 0));
+        return marks.reduce((n, m) => n + (font.width(m.sup) * supSize(a) / font.upem + a.size * 0.04), 0)
+          + (to === a.t.length ? supW(Object.assign({}, a, { inline: [] })) : 0);
+      };
       for (const g of graphemes(a.t)) {
-        if (cur && bare(Object.assign({}, a, { t: cur + g + '-' })) > w - supW(a)) { parts.push(cur + '-'); cur = g; } else cur += g;
+        const end = pos + g.length;
+        if (cur && bare(Object.assign({}, a, { t: cur + g + '-' })) + markerWidth(start, end) > w) {
+          parts.push({ t: cur + '-', from: start, to: pos });
+          cur = g; start = pos;
+        } else cur += g;
+        pos = end;
       }
-      parts.push(cur);
-      return parts.map((t, i) => Object.assign({}, a, { t, gap: i ? 0 : a.gap, cont: i > 0, sup: i === parts.length - 1 ? a.sup : undefined, entries: i === parts.length - 1 ? a.entries : [] }));
+      parts.push({ t: cur, from: start, to: pos });
+      return parts.map((p, i) => {
+        const entryAt = (a.entryAt || []).filter((e) => (e.at > p.from && e.at <= p.to) || (p.from === 0 && e.at === 0));
+        const entries = entryAt.map((e) => e.i);
+        const endEntries = (a.endEntries || []).filter((ei) => entries.includes(ei));
+        const inline = (a.inline || []).map((m) => {
+          const own = m.entries.filter((ei) => entries.includes(ei));
+          return own.length ? Object.assign({}, m, { at: m.at - p.from, entries: own, sup: Array(own.length).fill('88').join(',') }) : null;
+        }).filter(Boolean);
+        return Object.assign({}, a, {
+          t: p.t, gap: i ? 0 : a.gap, cont: i > 0, entries, entryAt, endEntries, inline,
+          sup: endEntries.length ? Array(endEntries.length).fill('88').join(',') : undefined,
+        });
+      });
     }
     /* -> [{atoms: [{...a, x, w}], end: bool (last of the paragraph), natural}] */
     function lines(atoms, w, justify) {
@@ -98,15 +121,26 @@
     const atoms = [];
     const re = /\S+/g;
     let m;
-    while ((m = re.exec(text))) atoms.push({ t: m[0].normalize('NFC'), size, rise: 0, gap: atoms.length ? L.space(size) : 0, from: m.index, to: m.index + m[0].length, entries: [] });
+    while ((m = re.exec(text))) atoms.push({ t: m[0].normalize('NFC'), size, rise: 0, gap: atoms.length ? L.space(size) : 0, from: m.index, to: m.index + m[0].length, entries: [], entryAt: [], endEntries: [], inline: [] });
     for (const an of anchors) {
       let a;
       if (!an.empty) a = atoms.find((x) => x.from < an.at && x.to >= an.at);
       if (!a) a = atoms.filter((x) => x.to <= an.start).pop() || atoms.find((x) => x.from >= an.start) || atoms[atoms.length - 1];
       if (!a) continue;
       a.entries.push(an.i);
-      // the number is given on its page (1 on); two digits are kept for it meanwhile, so that lines do not grow
-      if (markers && markers.has(an.i)) a.sup = (a.sup ? a.sup + ',' : '') + '88';
+      const at = Math.max(0, Math.min(a.t.length, an.at - a.from));
+      a.entryAt.push({ i: an.i, at });
+      if (markers && markers.has(an.i)) {
+        if (at < a.t.length) {
+          let m = a.inline.find((x) => x.at === at);
+          if (!m) { m = { at, entries: [], sup: '' }; a.inline.push(m); }
+          m.entries.push(an.i);
+          m.sup = (m.sup ? m.sup + ',' : '') + '88';
+        } else {
+          a.endEntries.push(an.i);
+          a.sup = (a.sup ? a.sup + ',' : '') + '88';
+        }
+      }
     }
     for (const a of atoms) { a.unsure = unsure.some(([f, t]) => f < a.to && t > a.from); a.quote = quotes.some((q) => q.from < a.to && q.to > a.from); }
     return atoms;
@@ -173,11 +207,15 @@
         page.glyphs(gl, x0 + a.x, base - (a.rise || 0), a.size, t, colourOf(a));
         if (a.key) noteAt.set(a.key, { x1: x0 + a.x, x2: x0 + a.x + L.bare(a), y1: base - a.size, y2: base + a.size * 0.25 });
         if (unit && a.entries && a.entries.length) for (const ei of a.entries) if (!wordAt.has(unit + '#' + ei)) wordAt.set(unit + '#' + ei, { x1: x0 + a.x, x2: x0 + a.x + L.bare(a), y1: base - a.size, y2: base + a.size * 0.3 });
-        if (a.sup) {
-          const ss = L.supSize(a), sx = x0 + a.x + L.bare(a) + a.size * 0.04;
-          page.glyphs(font.shape(a.sup), sx, base - a.size * 0.38, ss, a.sup, ACCENT);
-          if (unit) marks.push({ keys: (a.entries || []).map((ei) => unit + '#' + ei), x1: sx - 1, x2: sx + font.width(a.sup) * ss / font.upem + 1, y1: base - a.size * 0.38 - ss, y2: base - a.size * 0.38 + ss * 0.3 });
-        }
+        const drawSup = (sup, at, entries) => {
+          const ss = L.supSize(a);
+          const before = at < a.t.length ? font.width(a.t.slice(0, at), { lang: 'sa' }) * a.size / font.upem : L.bare(a);
+          const x = x0 + a.x + before + a.size * 0.04;
+          page.glyphs(font.shape(sup), x, base - a.size * 0.38, ss, sup, ACCENT);
+          if (unit) marks.push({ keys: (entries || []).map((ei) => unit + '#' + ei), x1: x - 1, x2: x + font.width(sup) * ss / font.upem + 1, y1: base - a.size * 0.38 - ss, y2: base - a.size * 0.38 + ss * 0.3 });
+        };
+        if (a.sup) drawSup(a.sup, a.t.length, a.endEntries || a.entries);
+        for (const marker of a.inline || []) if (marker.sup) drawSup(marker.sup, marker.at, marker.entries);
         if (a.unsure) page.line(x0 + a.x, base + 2.5, x0 + a.x + L.bare(a), base + 2.5, 0.5, [1.5, 1.2]);
       }
     };
@@ -272,12 +310,13 @@
         notes.forEach((n, i) => { n.marker = i + 1; num.set(n.unit + '#' + n.ei, i + 1); });
         for (const l of bodyLines) for (const a of l.atoms || []) {
           if (!l.unit || !a.entries || !a.entries.length) continue;
-          const ns = a.entries.map((ei) => num.get(l.unit + '#' + ei)).filter(Boolean);
-          a.sup = ns.length ? ns.join(',') : undefined;
+          const numbers = (entries) => (entries || []).map((ei) => num.get(l.unit + '#' + ei)).filter(Boolean).join(',') || undefined;
+          a.sup = numbers(a.endEntries);
+          for (const marker of a.inline || []) marker.sup = numbers(marker.entries);
         }
       }
       marks = []; noteAt = new Map(); wordAt = new Map();
-      const rec = { page: pageNo, lines: bodyLines.filter((l) => l.unit).map((l) => l.unit + ':' + l.n), notes: notes.map((n) => n.unit + ':' + n.bline), markers: bodyLines.flatMap((l) => (l.atoms || []).filter((a) => a.sup).flatMap((a) => a.sup.split(',').map((x) => l.unit + '#' + x))), noted: notes.filter((n) => n.marker).map((n) => n.unit + '#' + n.marker), bodyEnd: bodyLines.length ? bodyLines[bodyLines.length - 1].base + o.size * 0.3 : 0, footTop: notes.length ? H - o.bottom - footHeight(notes) + 4 : H - o.bottom, limit: H - o.bottom, numbers: bodyLines.filter((l) => l.num).map((l) => l.num) };
+      const rec = { page: pageNo, lines: bodyLines.filter((l) => l.unit).map((l) => l.unit + ':' + l.n), notes: notes.map((n) => n.unit + ':' + n.bline), markers: bodyLines.flatMap((l) => (l.atoms || []).flatMap((a) => [a.sup, ...(a.inline || []).map((m) => m.sup)].filter(Boolean).flatMap((s) => s.split(',').map((x) => l.unit + '#' + x)))), noted: notes.filter((n) => n.marker).map((n) => n.unit + '#' + n.marker), bodyEnd: bodyLines.length ? bodyLines[bodyLines.length - 1].base + o.size * 0.3 : 0, footTop: notes.length ? H - o.bottom - footHeight(notes) + 4 : H - o.bottom, limit: H - o.bottom, numbers: bodyLines.filter((l) => l.num).map((l) => l.num) };
       if (bodyLines.length) layout.push(rec);
       for (const l of bodyLines) {
         draw(l.atoms, left() + (l.x || 0), l.base, l.unit);
