@@ -55,6 +55,16 @@ const { launch, checks, sleep, crashed } = require('./h');
       !r1.hidden && r1.text === 'OCRर्म63 %' && r1.low && /र 97 % · ◌् 95 % · म 63 %/.test(r1.title) && /before the cursor/.test(r1.title)
         && r0.text === 'OCRध99 %' && !r0.low && r2.text === 'OCRत्रे97 %' && !r2.low && r3.text === 'OCRक्षे41 %' && r3.low && rs.hidden, { r1, r0, r2, r3, rs });
 
+    // a font that comes in redraws the folio mid-typing: the cursor keeps its place, and the same akṣara is shown
+    await caretAt(0, 4);
+    const rr = await page.evaluate(async () => {
+      ME.App.rerender();
+      for (let f = 0; f < 4; f++) await new Promise((r) => requestAnimationFrame(r));
+      const h = document.getElementById('ocr-conf');
+      return { text: h.textContent.replace(/\s+/g, ' ').trim(), low: h.classList.contains('low') };
+    });
+    T.check('a redrawing of the folio, as a font coming in makes, keeps the cursor’s place: the akṣara before it is still र्म 63 %', rr.text === 'OCRर्म63 %' && rr.low, rr);
+
     // the mouse over an akṣara, also over the right half of it (where the nearest place between letters is after it)
     const rectOf = (i, a, b) => page.evaluate((i, a, b) => {
       const el = ME.Editor.lineEl('main', i), n = el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild : document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();

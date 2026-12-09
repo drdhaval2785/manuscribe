@@ -898,11 +898,15 @@
     return true;
   };
 
-  // focus: {box, i, offset: number | 'start' | 'end'}; default keeps the current line
+  // focus: {box, i, offset: number | 'start' | 'end'}; default keeps the current line and the place in it
   function rerender(focus) {
     const e = entry();
     if (!e) return; // nothing in view yet (a project opening, its folios not listed): the opening draws it
     const pos = focus || Editor.current;
+    // the place in the line being typed, kept across the drawing: a font that comes in redraws the folio
+    // (screenFonts), and without it the cursor went to the line's end, the status bar then reading its last akṣara
+    const active = Editor.activeLine();
+    const off = !focus && active && !active.classList.contains('mline') ? Editor.caretOffset(active) : null;
     const g = Model.geometry(App.project, e, App.pageSizes[e.pdfPage] || (App.project.pdf && App.project.pdf.size));
     screenFonts(folioText());
     if (PdfView.doc) App.pdfShown = PdfView.show(e, g.leaf);
@@ -916,7 +920,8 @@
     App.refreshSidebar();
     if (ME.Narrow) ME.Narrow.fit();
     if (pos && g.lines[pos.box] && Editor.lineEl(pos.box, Math.min(pos.i, g.lines[pos.box] - 1))) {
-      Editor.focusLine(pos.box, Math.min(pos.i, g.lines[pos.box] - 1), pos.offset === undefined ? 'end' : pos.offset);
+      const at = pos.offset !== undefined ? pos.offset : off !== null && off !== undefined ? off : 'end';
+      Editor.focusLine(pos.box, Math.min(pos.i, g.lines[pos.box] - 1), at);
     }
   }
   App.rerender = rerender;
