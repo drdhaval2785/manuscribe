@@ -115,7 +115,7 @@
   }
   /* The first pack of a tag keeps legacy names; subsequent packs get their own metadata id and file prefix. */
   const TAG0 = 'sa-Deva';
-  const SCRIPT_TAGS = { 'deva-Deva': 'Deva' };
+  const SCRIPT_TAGS = { 'deva-Deva': 'Deva', 'sa-Shrd': 'Shrd' };
   const tagOf = (m) => (m && (m.script === 'deva-Deva' || /^[a-z]{2,3}-[A-Z][a-z]{3}$/.test(m.script || '')) ? m.script : TAG0);
   const legacyMetaId = (tag) => (!tag || tag === TAG0 ? 'installed' : 'installed:' + tag);
   const legacyPrefix = (tag) => (!tag || tag === TAG0 ? 'pack/' : 'pack:' + tag + '/');
