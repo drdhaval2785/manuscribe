@@ -43,8 +43,13 @@ const maxDiff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d = Ma
     const packDir = path.join(SITE, 'packs', meta.pack);
     if (!fs.existsSync(path.join(packDir, 'manifest.json'))) { T.skip(meta.pack, 'its pack is not in ' + SITE); continue; }
     const man = JSON.parse(fs.readFileSync(path.join(packDir, 'manifest.json'), 'utf8'));
-    const rec = man.models.recogniser, P = JSON.parse(fs.readFileSync(path.join(packDir, 'pipeline.json'), 'utf8'));
-    const chars = JSON.parse(fs.readFileSync(path.join(packDir, rec.chars), 'utf8'));
+    const rec = man.models.recogniser;
+    // a file the site keeps once for several packs: its `fetch` is the path to it from the pack's folder
+    const siteFile = (fetchPath, fileName) => (fetchPath && !/:\/\//.test(fetchPath) ? path.join(packDir, fetchPath) : path.join(packDir, fileName));
+    const pj = man.files && man.files['pipeline.json'];
+    const P = JSON.parse(fs.readFileSync(siteFile(pj && typeof pj !== 'string' ? pj.fetch : null, 'pipeline.json'), 'utf8'));
+    const rc = man.files && man.files[rec.chars];
+    const chars = JSON.parse(fs.readFileSync(siteFile(rc && typeof rc !== 'string' ? rc.fetch : null, rec.chars), 'utf8'));
     // (the recogniser in the pack's folder, or the site's shared copy, or, fetched from its makers, msocr's data/outside)
     const recFile = [rec.fetch && !/:\/\//.test(rec.fetch) ? path.join(packDir, rec.fetch) : null, path.join(packDir, rec.file), path.join(OUTSIDE, meta.pack, rec.file)].find((f) => f && fs.existsSync(f));
     const s = await ort.InferenceSession.create(fs.readFileSync(recFile), { executionProviders: ['wasm'] });
@@ -94,12 +99,17 @@ async function codexPages(dir, ort, meta) {
   if (!fs.existsSync(path.join(packDir, 'manifest.json'))) { T.skip(meta.pack, 'its pack is not in ' + SITE); return; }
   const man = JSON.parse(fs.readFileSync(path.join(packDir, 'manifest.json'), 'utf8'));
   const seg = man.models.segmenter, rec = man.models.recogniser;
-  const P = JSON.parse(fs.readFileSync(path.join(packDir, 'pipeline.json'), 'utf8'));
-  const chars = JSON.parse(fs.readFileSync(path.join(packDir, rec.chars), 'utf8'));
-  // (a file the site keeps once for several packs: its `fetch` is the path to it from the pack's folder)
-  const siteFile = (m) => (m.fetch && !/:\/\//.test(m.fetch) ? path.join(packDir, m.fetch) : path.join(packDir, m.file));
-  const ss = await ort.InferenceSession.create(fs.readFileSync(siteFile(seg)), { executionProviders: ['wasm'] });
-  const rs = await ort.InferenceSession.create(fs.readFileSync(siteFile(rec)), { executionProviders: ['wasm'] });
+  const siteFile = (fetchPath, fileName) => (fetchPath && !/:\/\//.test(fetchPath) ? path.join(packDir, fetchPath) : path.join(packDir, fileName));
+  const pj = man.files && man.files['pipeline.json'];
+  const P = JSON.parse(fs.readFileSync(siteFile(pj && typeof pj !== 'string' ? pj.fetch : null, 'pipeline.json'), 'utf8'));
+  const rc = man.files && man.files[rec.chars];
+  const chars = JSON.parse(fs.readFileSync(siteFile(rc && typeof rc !== 'string' ? rc.fetch : null, rec.chars), 'utf8'));
+  const fileOf = (m) => {
+    if (m.fetch && !/:\/\//.test(m.fetch)) { const f = path.join(packDir, m.fetch); if (fs.existsSync(f)) return f; }
+    return [path.join(packDir, m.file), path.join(OUTSIDE, meta.pack, m.file)].find((f) => fs.existsSync(f));
+  };
+  const ss = await ort.InferenceSession.create(fs.readFileSync(fileOf(seg)), { executionProviders: ['wasm'] });
+  const rs = await ort.InferenceSession.create(fs.readFileSync(fileOf(rec)), { executionProviders: ['wasm'] });
   const run = async (s, x, dims) => (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, dims) }))[s.outputNames[0]];
   const st = { input: 0, out: 0, pieces: 0, rows: 0, crops: 0, nCrops: 0, lines: 0, text: 0, conf: 0, n: 0, off: [] };
   const rtl = seg.order === 'xycut-rl';
@@ -162,10 +172,16 @@ async function pages(dir, ort) {
   if (!fs.existsSync(path.join(packDir, 'manifest.json'))) { T.skip(meta.pack, 'its pack is not in ' + SITE); return; }
   const man = JSON.parse(fs.readFileSync(path.join(packDir, 'manifest.json'), 'utf8'));
   const seg = man.models.segmenter, rec = man.models.recogniser, prep = seg.prepare;
-  const fileOf = (m) => [path.join(packDir, m.file), path.join(OUTSIDE, meta.pack, m.file)].find((f) => fs.existsSync(f));
+  const siteFile = (fetchPath, fileName) => (fetchPath && !/:\/\//.test(fetchPath) ? path.join(packDir, fetchPath) : path.join(packDir, fileName));
+  const pj = man.files && man.files['pipeline.json'];
+  const P = JSON.parse(fs.readFileSync(siteFile(pj && typeof pj !== 'string' ? pj.fetch : null, 'pipeline.json'), 'utf8'));
+  const rc = man.files && man.files[rec.chars];
+  const chars = JSON.parse(fs.readFileSync(siteFile(rc && typeof rc !== 'string' ? rc.fetch : null, rec.chars), 'utf8'));
+  const fileOf = (m) => {
+    if (m.fetch && !/:\/\//.test(m.fetch)) { const f = path.join(packDir, m.fetch); if (fs.existsSync(f)) return f; }
+    return [path.join(packDir, m.file), path.join(OUTSIDE, meta.pack, m.file)].find((f) => fs.existsSync(f));
+  };
   if (!fileOf(seg) || !fileOf(rec)) { T.skip(meta.pack, 'its models, fetched from their makers, are not in ' + path.join(OUTSIDE, meta.pack) + ' (python -m msocr.adapt ndl)'); return; }
-  const P = JSON.parse(fs.readFileSync(path.join(packDir, 'pipeline.json'), 'utf8'));
-  const chars = JSON.parse(fs.readFileSync(path.join(packDir, rec.chars), 'utf8'));
   const ss = await ort.InferenceSession.create(fs.readFileSync(fileOf(seg)), { executionProviders: ['wasm'] });
   const rs = await ort.InferenceSession.create(fs.readFileSync(fileOf(rec)), { executionProviders: ['wasm'] });
   const run = async (s, x, dims) => (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, dims) }))[s.outputNames[0]];
