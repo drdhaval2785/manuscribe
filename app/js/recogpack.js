@@ -158,7 +158,7 @@
   // has one); the pipeline's parameters, which every step reads, and any file not named here go with the segmenter
   function packParts(m) {
     const files = Object.assign({}, m.files || {});
-    const entry = (name, h) => ({ name, sha256: typeof h === 'string' ? h : h.sha256, bytes: typeof h === 'string' ? null : h.bytes });
+    const entry = (name, h) => ({ name, sha256: typeof h === 'string' ? h : h.sha256, bytes: typeof h === 'string' ? null : h.bytes, fetch: typeof h === 'string' ? null : (h.fetch || null) });
     const take = (name) => { const h = files[name]; delete files[name]; return h ? [entry(name, h)] : []; };
     // (`fetch`: where the model's file is fetched from, where it is not the site: an outside model's own address)
     const net = (k) => [{ name: m.models[k].file, sha256: m.models[k].sha256, bytes: m.models[k].bytes, fetch: m.models[k].fetch || null }];
