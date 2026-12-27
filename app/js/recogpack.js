@@ -164,7 +164,7 @@
     const net = (k) => [{ name: m.models[k].file, sha256: m.models[k].sha256, bytes: m.models[k].bytes, fetch: m.models[k].fetch || null }];
     const out = {
       recogniser: net('recogniser').concat(take(m.models.recogniser.chars || 'recogniser_chars.json')),
-      lm: ((m.lm && m.lm.components) || []).map((c) => ({ name: c.file, sha256: c.sha256, bytes: c.bytes })),
+      lm: ((m.lm && m.lm.components) || []).map((c) => ({ name: c.file, sha256: c.sha256, bytes: c.bytes, fetch: c.fetch || null })),
     };
     if (m.models.spacer) out.spacer = net('spacer').concat(take('spacer.json'));
     out.segmenter = net('segmenter').concat(Object.entries(files).map(([n, h]) => entry(n, h)));
