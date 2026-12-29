@@ -1100,6 +1100,24 @@
     const L = ME.Langs, own = L.ownScript(lang), sc = tags.filter((t) => t.split('-')[0] === lang).map((t) => t.split('-')[1]);
     return [...new Set(sc)].sort((a, b) => (a === own ? -1 : b === own ? 1 : L.scriptName(a).localeCompare(L.scriptName(b))));
   };
+  RV.offeredOutputScripts = (tags, lang) => {
+    // Output scripts offered for the given language.
+    // Since tags are language-Script (2-part), we derive output scripts
+    // from the set of installed packs and common translit targets.
+    const L = ME.Langs;
+    const own = L.ownScript(lang);
+    // Start with the language's own script as the default output option
+    const scripts = own ? [own] : [];
+    // Add common output script targets that translit.js supports
+    // when converting from Devanagari: IAST, ITRANS, HK, SLP1
+    const commonOutput = ['IAST', 'ITRANS', 'HK', 'SLP1'];
+    for (const sc of commonOutput) {
+      // Only add if it's not the own script and not already in the list
+      if (sc !== own && !scripts.includes(sc)) scripts.push(sc);
+    }
+    // Sort: own script first, then alphabetical by script name
+    return scripts.sort((a, b) => (a === own ? -1 : b === own ? 1 : L.scriptName(a).localeCompare(L.scriptName(b))));
+  };
 
   RV.packsFor = function (idx, want) {
     const [wl, ws] = String(want || 'sa-Deva').split('-');
