@@ -74,8 +74,15 @@
     const lmOn = pack.lm && !(pack.how && pack.how.kind === 'parseq');      // the beam search reads CTC output only
     const read = async (baseline, outline, band) => {
       const xi = RD.input(RD.cut(page.data, w, h, ch, baseline, outline, P, band), P, pack.recipe);
+// Ensure pack.how has script fields for multi-language support (backward compatible)
+      if (pack.how) {
+        pack.how.inputScript = pack.how.inputScript || pack.recogniserInputScript;
+        pack.how.outputScript = pack.how.outputScript || pack.recogniserOutputScript;
+      }
+      // Add trainedScript to LM parameters for script conversion
+      const lmPrm = Object.assign({}, P.lm, { trainedScript: P.lm.trainedScript || pack.recogniserOutputScript });
       const y = RD.toTC(await nets.recognise(xi.data, xi.height, xi.width, xi.channels), pack.how);
-      const r = lmOn ? ME.RecogLM.decode(y.data, y.T, y.C, chars, pack.lm, P.lm) : RD.decode(y.data, y.T, y.C, chars, pack.how);
+      const r = lmOn ? ME.RecogLM.decode(y.data, y.T, y.C, chars, pack.lm, lmPrm) : RD.decode(y.data, y.T, y.C, chars, pack.how);
       const row = { baseline, outline, text: r.text, conf: r.conf / 100, letters: r.letters, pcts: r.pcts };
       // the recogniser's own reading, letter by letter, where the language model read the row otherwise
       if (lmOn) { const g = RD.decode(y.data, y.T, y.C, chars, pack.how).text; if (g !== r.text) row.raw = g; }
@@ -171,7 +178,26 @@
         const texts = boxes[box].map((r) => r.text);
         const spaced = nets.spaceBatch ? await ME.RecogSpace.spaceTextBatched(texts.join(''), nets.spaceBatch, S, pack.threshold) : await ME.RecogSpace.spaceText(texts.join(''), nets.space, S, pack.threshold);
         const back = splitSpaced(texts, spaced);
-        boxes[box].forEach((r, k) => { r.spaced = back ? back[k] : r.text; });
+        // Final output script conversion: convert from trainedScript to want-output-script
+        const wantOutputScript = opts.wantOutputScript || Pack().prefs().wantOutputScript || S.trainedScript;
+        if (wantOutputScript !== S.trainedScript) {
+          // Convert each row's text from trainedScript to wantOutputScript
+          const fromScript = S.trainedScript || 'Devanagari';
+          const mode = scriptToTranslitMode(fromScript, wantOutputScript);
+          boxes[box].forEach((r, k) => {
+            const textToConvert = back ? back[k] : r.text;
+            if (window && window.ME && window.ME.aksharamukha && window.ME.aksharamukha.transliterate) {
+              r.spaced = window.ME.aksharamukha.transliterate(textToConvert, fromScript, wantOutputScript);
+            } else if (window && window.ME && window.ME.Translit && window.ME.Translit.convert && mode) {
+              r.spaced = window.ME.Translit.convert(mode, textToConvert);
+            } else {
+              r.spaced = textToConvert;
+            }
+          });
+        } else {
+          // No conversion needed; use spaced text as-is
+          boxes[box].forEach((r, k) => { r.spaced = back ? back[k] : r.text; });
+        }
         if (!back) boxes[box].unspaced = true;
       }
       lap('space');

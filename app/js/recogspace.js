@@ -145,6 +145,24 @@
   async function spaceText(text, network, S, threshold = S.threshold, punct = true) {
     const T = prep(S);
     text = text.replace(T.wsBetween, '');
+
+    // Script conversion: transliterate text if trainedScript is set and differs from current script
+    // Reassign `text` (the function parameter) if conversion is needed
+    if (S.trainedScript) {
+      // Try aksharamukha first (if loaded in browser), fall back to translit.js
+      if (window && window.ME && window.ME.aksharamukha && window.ME.aksharamukha.transliterate) {
+        text = window.ME.aksharamukha.transliterate(text, 'Devanagari', S.trainedScript);
+      } else if (window && window.ME && window.ME.Translit && window.ME.Translit.convert) {
+        // Fall back to translit.js for common scripts (ITRANS, HK, SLP1 <-> Devanagari, IAST)
+        const mode = scriptToTranslitMode('Devanagari', S.trainedScript);
+        if (mode) {
+          text = window.ME.Translit.convert(mode, text);
+        }
+      }
+      // If S.trainedScript matches the text script, transliterate is effectively a no-op
+      // If different, text is now in the trained script
+    }
+
     let out = '', end = 0;
     for (const m of text.matchAll(T.run)) {                    // re.sub with a function, one run at a time
       out += text.slice(end, m.index) + await spaceRun(m[0], network, threshold, S);

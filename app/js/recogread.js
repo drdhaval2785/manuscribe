@@ -251,7 +251,38 @@
     let r = { text, conf: 100 * (kept ? sum / kept : 0), letters, pcts };
     // a model that reads in display order (kraken's): into logical order first, then composed (recogbidi.js)
     if (how && how.bidi) r = ME.RecogBidi.reorder(r, how.bidi);
-    return how && how.normal === 'NFD' ? compose(r) : r;
+
+    // Script conversion: transliterate text if inputScript and outputScript differ
+    if (how && how.inputScript && how.outputScript && how.inputScript !== how.outputScript) {
+      const origText = r.text;
+      let text;
+      // Try aksharamukha first (if loaded in browser)
+      if (window && window.ME && window.ME.aksharamukha && window.ME.aksharamukha.transliterate) {
+        text = window.ME.aksharamukha.transliterate(r.text, how.inputScript, how.outputScript);
+      } else if (window && window.ME && window.ME.Translit && window.ME.Translit.convert) {
+        // Fall back to translit.js for common scripts (ITRANS, HK, SLP1 <-> Devanagari, IAST)
+        // Map script tags to Translit mode format
+        const mode = scriptToTranslitMode(how.inputScript, how.outputScript);
+        if (mode) {
+          text = window.ME.Translit.convert(mode, r.text);
+        } else {
+          // Unsupported conversion; keep original text
+          text = origText;
+        }
+      } else {
+        // No transliteration available; keep original text
+        text = origText;
+      }
+      // Adjust pcts to match new text length (each char may expand/contract)
+      if (text !== origText) {
+        pcts = adjustPcts(pcts, text, how.inputScript, how.outputScript);
+        // Adjust conf proportionally to text length change
+        r.conf = Math.round(r.conf * text.length / (origText.length || 1));
+      }
+      r.text = text;
+    }
+
+    return (how && how.normal === 'NFD') ? compose(r) : r;
   }
 
   // an attention decoder's steps: a letter a step, up to the first end (class 0)
@@ -274,5 +305,80 @@
     return { text, conf: 100 * (kept ? sum / kept : 0), letters, pcts };
   }
 
-  ME.RecogRead = { bandOf, cutLine, cut, image, input, toTC, decode, compose, pairwise };
+  // Adjust pcts string when text length changes due to transliteration
+  // pcts has two digits per UTF-16 unit of letters; redistribute proportionally
+  // Map script tags to translit.js Translit.convert mode format
+  // translit.js supports: itrans-deva, itrans-iast, hk-deva, hk-iast, slp1-deva, slp1-iast
+  function scriptToTranslitMode(fromScript, toScript) {
+    if (!fromScript || !toScript) return null;
+    const from = fromScript.charAt(0).toUpperCase() + fromScript.slice(1).toLowerCase();
+    const to = toScript.charAt(0).toUpperCase() + toScript.slice(1).toLowerCase();
+    
+    // Build mode string for Translit.convert
+    // Mode format: fromScheme-toScheme
+    // Supported fromSchemes: itrans, hk, slp1
+    // Supported toSchemes: deva, iast
+    const fromScheme = getTranslitScheme(from);
+    const toScheme = getTranslitScheme(to);
+    
+    if (!fromScheme || !toScheme) return null;
+    
+    // Determine direction
+    // If from is Devanagari and to is ITRANS/HK/SLP1/IAST
+    if (from === 'Devanagari') {
+      return `${fromScheme}-${toScheme}`;
+    }
+    // If from is ITRANS/HK/SLP1 and to is Devanagari
+    if (fromScheme && toScheme === 'deva') {
+      return `${fromScheme}-deva`;
+    }
+    // If from is ITRANS/HK/SLP1 and to is IAST
+    if (fromScheme && toScheme === 'iast') {
+      return `${fromScheme}-iast`;
+    }
+    return null;
+  }
+  
+  // Get the translit.js scheme name from a script tag
+  function getTranslitScheme(script) {
+    const s = script.charAt(0).toUpperCase() + script.slice(1).toLowerCase();
+    const mapping = {
+      'Devanagari': 'deva',
+      'ITRANS': 'itrans',
+      'HK': 'hk',
+      'SLP1': 'slp1',
+      'IAST': 'iast',
+    };
+    return mapping[s] || null;
+  }
+  
+function adjustPcts(oldPcts, newText, fromScript, toScript) {
+    if (!oldPcts || newText.length <= 0) return oldPcts;
+    // Count characters in old text (based on letters length concept)
+    // We'll redistribute pcts proportionally based on character count
+    const oldLen = oldPcts.length / 2; // two digits per char
+    const newLen = newText.length;
+    if (oldLen === 0 || newLen === 0) return oldPcts;
+
+    // Calculate proportion for each character
+    const proportion = oldLen / newLen;
+    const newPcts = [];
+    for (let i = 0; i < newLen; i++) {
+      // Take from corresponding old position, proportionally
+      const oldIdx = Math.min(Math.floor(i * proportion), oldLen - 1);
+      const start = oldIdx * 2;
+      if (start + 2 <= oldPcts.length) {
+        newPcts.push(oldPcts.substring(start, start + 2));
+      } else {
+        // Fallback: use average pct
+        const avg = Math.round(
+          parseInt(oldPcts.slice(-2), 10) || 50
+        );
+        newPcts.push(String(avg).padStart(2, '0'));
+      }
+    }
+    return newPcts.join('');
+  }
+
+  ME.RecogRead = { bandOf, cutLine, cut, image, input, toTC, decode, compose, pairwise, adjustPcts };
 });
