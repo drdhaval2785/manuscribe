@@ -117,14 +117,6 @@
   const TAG0 = 'sa-Deva';
   const SCRIPT_TAGS = { 'deva-Deva': 'Deva', 'sa-Shrd': 'Shrd' };
   const tagOf = (m) => (m && (m.script === 'deva-Deva' || /^[a-z]{2,3}-[A-Z][a-z]{3}$/.test(m.script || '')) ? m.script : TAG0);
-
-  // Extract script conversion fields from manifest with backward-compatible defaults
-  const manifestScriptFields = (m) => ({
-    recogniserInputScript: m.recogniserInputScript,
-    recogniserOutputScript: m.recogniserOutputScript,
-    lmTrainedScript: m.lmTrainedScript,
-    spacerTrainedScript: m.spacerTrainedScript,
-  });
   const legacyMetaId = (tag) => (!tag || tag === TAG0 ? 'installed' : 'installed:' + tag);
   const legacyPrefix = (tag) => (!tag || tag === TAG0 ? 'pack/' : 'pack:' + tag + '/');
   const packMetaId = (tag, pack) => 'installed:' + tag + ':' + encodeURIComponent(pack);
@@ -482,7 +474,6 @@
     // the language model's files, still compressed: the worker decompresses and reads them (RecogLM)
     const lm = hasPart(m, 'lm') && prefs().lm !== false ? await Promise.all(man.lm.components.map(async (c) => ({ name: c.name, weight: c.weight, data: await get(pre + c.file) }))) : null;
     const rec = man.models.recogniser, seg = man.models.segmenter;
-    const sf = manifestScriptFields(man);
     return {
       lm, spacer, tag: tagOf(man),
       ortJs: await text('runtime/js'), wasm: await get('runtime/wasm'), gpu: m.runtime.variant === 'webgpu' && useGpu(),
@@ -490,11 +481,7 @@
       S: spacer ? JSON.parse(await text(pre + 'spacer.json')) : null, threshold: spacer ? man.models.spacer.threshold : null, manifest: man, spacerLength: spacer ? spacerLength(man) : null,
       recipe: rec.prepare || null, how: rec.decode || null,
       seg: (seg.kind && seg.kind !== 'manuscribe') || (seg.order && seg.order !== 'rows') ? { kind: seg.kind || 'manuscribe', prepare: seg.prepare || null, order: seg.order || null } : null,
-      // Script conversion fields for multi-language support; default to same script (backward compatible)
-      recogniserInputScript: sf.recogniserInputScript,
-      recogniserOutputScript: sf.recogniserOutputScript,
-      lmTrainedScript: sf.lmTrainedScript,
-      spacerTrainedScript: sf.spacerTrainedScript,
+    };
   }
 
   /* Safari's engine (Safari on a Mac, and every browser on an iPhone or iPad) does not give back the memory a worker's

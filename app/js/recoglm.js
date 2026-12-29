@@ -195,41 +195,18 @@
   }
 
   function decode(logits, T, C, chars, LM, prm) {
-    let text = prm.text || '';  // Use provided text if available (already transliterated)
     const lp = logSoftmax(logits, T, C);
-    
-    // Script conversion: transliterate text if trainedScript differs from current script
-    if (prm.trainedScript && text && prm.trainedScript !== text) {
-      let text;
-      // Try aksharamukha first (if loaded in browser)
-      if (window && window.ME && window.ME.aksharamukha && window.ME.aksharamukha.transliterate) {
-        text = window.ME.aksharamukha.transliterate(text, prm.fromScript || 'Devanagari', prm.trainedScript);
-      } else if (window && window.ME && window.ME.Translit && window.ME.Translit.convert) {
-        // Fall back to translit.js for common scripts (ITRANS, HK, SLP1 <-> Devanagari, IAST)
-        const mode = scriptToTranslitMode(prm.fromScript || 'Devanagari', prm.trainedScript);
-        if (mode) {
-          text = window.ME.Translit.convert(mode, text);
-        } else {
-          // Unsupported conversion; keep original text
-          text = text;
-        }
-      } else {
-        // No transliteration available; keep original text
-        text = text;
-      }
-    }
-    
     const best = beamSearch(lp, T, C, chars, LM, prm);
     const probs = align(lp, T, C, best);
-    let outputText = '', letters = '', pcts = '', sum = 0;
+    let text = '', letters = '', pcts = '', sum = 0;
     best.forEach((c, k) => {
       const ch = chars[c - 1], p = probs[k];
-      outputText += ch;
+      text += ch;
       sum += p;
       letters += String(Math.min(9, Math.floor(10 * p))).repeat(ch.length);
       pcts += String(Math.min(99, Math.floor(100 * p))).padStart(2, '0').repeat(ch.length);
     });
-    return { text: outputText, conf: 100 * (best.length ? sum / best.length : 0), letters, pcts };
+    return { text, conf: 100 * (best.length ? sum / best.length : 0), letters, pcts };
   }
 
   ME.RecogLM = { gunzip, load, mix, logp, decode, beamSearch, align, logSoftmax };

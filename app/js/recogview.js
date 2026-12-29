@@ -1100,24 +1100,6 @@
     const L = ME.Langs, own = L.ownScript(lang), sc = tags.filter((t) => t.split('-')[0] === lang).map((t) => t.split('-')[1]);
     return [...new Set(sc)].sort((a, b) => (a === own ? -1 : b === own ? 1 : L.scriptName(a).localeCompare(L.scriptName(b))));
   };
-  RV.offeredOutputScripts = (tags, lang) => {
-    // Output scripts offered for the given language.
-    // Since tags are language-Script (2-part), we derive output scripts
-    // from the set of installed packs and common translit targets.
-    const L = ME.Langs;
-    const own = L.ownScript(lang);
-    // Start with the language's own script as the default output option
-    const scripts = own ? [own] : [];
-    // Add common output script targets that translit.js supports
-    // when converting from Devanagari: IAST, ITRANS, HK, SLP1
-    const commonOutput = ['IAST', 'ITRANS', 'HK', 'SLP1'];
-    for (const sc of commonOutput) {
-      // Only add if it's not the own script and not already in the list
-      if (sc !== own && !scripts.includes(sc)) scripts.push(sc);
-    }
-    // Sort: own script first, then alphabetical by script name
-    return scripts.sort((a, b) => (a === own ? -1 : b === own ? 1 : L.scriptName(a).localeCompare(L.scriptName(b))));
-  };
 
   RV.packsFor = function (idx, want) {
     const [wl, ws] = String(want || 'sa-Deva').split('-');
@@ -1247,17 +1229,13 @@
       let tags = RV.offered(all.map((r) => Pack().tagOf(r.manifest)));
       const wLang = U.el('select', { 'data-recog': 'want-lang', 'aria-label': 'Language of the manuscripts to read' });
       const wScript = U.el('select', { 'data-recog': 'want-script', 'aria-label': 'Script of the manuscripts to read' });
-      const wOutputScript = U.el('select', { 'data-recog': 'want-output-script', 'aria-label': 'Output script for transcribed text' });
       const fillLangs = (keep) => { wLang.replaceChildren(...RV.offeredLangs(tags).map((c) => U.el('option', { value: c }, L.langName(c)))); wLang.value = [...wLang.options].some((o) => o.value === keep) ? keep : L.FIRST; };
       const fillScripts = (keep) => { wScript.replaceChildren(...RV.offeredScripts(tags, wLang.value).map((c) => U.el('option', { value: c }, L.scriptName(c)))); if ([...wScript.options].some((o) => o.value === keep)) wScript.value = keep; };
-      const fillOutputScripts = (keep) => { wOutputScript.replaceChildren(...RV.offeredOutputScripts(tags, wLang.value).map((c) => U.el('option', { value: c }, L.scriptName(c)))); if ([...wOutputScript.options].some((o) => o.value === keep)) wOutputScript.value = keep; };
-      const wantOutputTag = () => wLang.value + '-' + wScript.value + '-' + wOutputScript.value;
+      const wantTag = () => wLang.value + '-' + wScript.value;
       fillLangs(l0);
       fillScripts(s0);
-      fillOutputScripts();  // <-- added: populate output script dropdown on initial load
-      wLang.addEventListener('change', () => { fillScripts(null); fillOutputScripts(null); Pack().savePrefs({ want: wantTag(), wantOutputScript: wantOutputTag() }); draw(); });
-      wScript.addEventListener('change', () => { fillOutputScripts(null); Pack().savePrefs({ want: wantTag(), wantOutputScript: wantOutputTag() }); draw(); });
-      wOutputScript.addEventListener('change', () => { Pack().savePrefs({ wantOutputScript: wantOutputTag() }); draw(); });
+      wLang.addEventListener('change', () => { fillScripts(null); Pack().savePrefs({ want: wantTag() }); draw(); });
+      wScript.addEventListener('change', () => { Pack().savePrefs({ want: wantTag() }); draw(); });
       const list = U.el('div', { class: 'recog-list', 'data-recog': 'packs' });
       const bar = U.el('progress', { max: 1, value: 0, hidden: true }), say = U.el('p', { class: 'help', 'data-recog': 'progress' });
       const progress = (pr) => { bar.hidden = false; bar.value = pr.total ? pr.got / pr.total : 0; say.textContent = pr.name + ' · ' + MB(pr.got) + (pr.total ? ' of ' + MB(pr.total) : ''); };
@@ -1369,8 +1347,7 @@
         U.el('h4', null, 'Recognition pack'), status,
         U.el('div', { class: 'row2' },
           U.el('label', { class: 'field' }, U.el('span', null, 'Language of the manuscripts'), wLang),
-          U.el('label', { class: 'field' }, U.el('span', null, 'Their script'), wScript),
-          U.el('label', { class: 'field' }, U.el('span', null, 'Output script'), wOutputScript)),
+          U.el('label', { class: 'field' }, U.el('span', null, 'Their script'), wScript)),
         U.el('label', { class: 'field' }, U.el('span', null, 'Site'), src),
         U.el('div', { class: 'btn-row' },
           U.el('button', { class: 'btn small', 'data-action': 'check-packs', onclick: check }, 'Read the site again'),
