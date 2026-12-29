@@ -1254,6 +1254,7 @@
       const wantOutputTag = () => wLang.value + '-' + wScript.value + '-' + wOutputScript.value;
       fillLangs(l0);
       fillScripts(s0);
+      fillOutputScripts();  // <-- added: populate output script dropdown on initial load
       wLang.addEventListener('change', () => { fillScripts(null); fillOutputScripts(null); Pack().savePrefs({ want: wantTag(), wantOutputScript: wantOutputTag() }); draw(); });
       wScript.addEventListener('change', () => { fillOutputScripts(null); Pack().savePrefs({ want: wantTag(), wantOutputScript: wantOutputTag() }); draw(); });
       wOutputScript.addEventListener('change', () => { Pack().savePrefs({ wantOutputScript: wantOutputTag() }); draw(); });
